@@ -75,7 +75,9 @@ waypoints = {
     
     "bucket_approach" : (0.05, -0.2, 0.3, 1.0, 0, 0, 0),
 
-    "sorting_screw" : (0.3, -0.4, 0.5,  0.7071, 0.7071, 0.0, 0.0),
+    "sorting_screw" : (0.3, -0.4, 0.5, 1.0, 0.0, 0.0, 0.0),
+
+    "pouring_screw" : (0.3, -0.4, 0.5,  0.7071, 0.7071, 0.0, 0.0),
 
 } 
 
@@ -514,8 +516,8 @@ class Phase_1(Node):
         # translation_y = 0.2 * np.sin(yaw)
 
         # temp:
-        translation_x = (0.1 * np.cos(yaw)) + (0.1 * np.sin(yaw))
-        translation_y = - (0.1 * np.sin(yaw)) + (0.1 * np.cos(yaw))
+        translation_x = (0.07 * np.cos(yaw)) + (0.07 * np.sin(yaw))
+        translation_y = - (0.07 * np.sin(yaw)) + (0.07 * np.cos(yaw))
         # rotation_x = 
 
         entering_x = x + translation_x 
@@ -531,9 +533,9 @@ class Phase_1(Node):
         entering_x, entering_y, entering_z, qx, qy, qz, qw = location
 
         #move downwards into the bucket: 
-        drop_location = 0.15
+        drop_location = 0.1
 
-        scoop_z = entering_z + drop_location
+        scoop_z = entering_z - drop_location
 
         entering_pose = entering_x, entering_y, scoop_z, qx, qy, qz, qw
 
@@ -555,9 +557,7 @@ class Phase_1(Node):
         
         #go to sorting location
 
-
-
-        # return , grasping_y, z, qx, qy, qz, qw
+        return True
 
     #modelled off old hw5? 
     def control_loop(self):
@@ -567,18 +567,18 @@ class Phase_1(Node):
 
         self.apriltag_scanning = True
 
-        # if not self.arm_mover.move_to(waypoints["home"]):
-        #     self.get_logger().error(f"could not home")
-        #     return
+        if not self.arm_mover.move_to(waypoints["home"]):
+            self.get_logger().error(f"could not home")
+            return
 
         self.get_logger().info("phase 1 homing complete!")
 
         # #go to estimate location of the scooper: 
         scooper_approach = waypoints["scooper_approach"]
 
-        # if not self.arm_mover.move_to(scooper_approach, motion="rrtconnect"):
-        #     self.get_logger().error(f"could not naviate to scooper approach")
-        #     return
+        if not self.arm_mover.move_to(scooper_approach, motion="rrtconnect"):
+            self.get_logger().error(f"could not naviate to scooper approach")
+            return
 
         self.get_logger().info(f"made it to scooper")
 
@@ -592,22 +592,15 @@ class Phase_1(Node):
             
             time.sleep(0.1)
 
-        # if self.apriltag_centroid is None: 
-        #     self.get_logger().warning("apriltag not detected here!")
-        #     #write something to do here if april tag not detected? 
-        #     #maybe do a little jiggle around like in hw 7 
-        #     return
+        if self.apriltag_centroid is None: 
+            self.get_logger().warning("apriltag not detected here!")
+            #write something to do here if april tag not detected? 
+            #maybe do a little jiggle around like in hw 7 
+            return
 
         #CENTER 
         #convert april tag centroid to robot pose:
-        # scooper_center_pose = self.convert_to_pose(self.apriltag_centroid, scooper_approach)
-        # self.get_logger().info(f"Scooper approach pose: {scooper_approach}")
-
-        # if scooper_center_pose is None: 
-        #     self.get_logger().error(f"could not calculate scooper center pose")
-        #     return
-
-        # self.get_logger().info(f"Scooper center pose: {scooper_center_pose}")
+        scooper_center_pose = self.convert_to_pose(self.apriltag_centroid, scooper_approach)
 
         #move to centroid along x,y, keep z up to center along the scooper
         # if not self.arm_mover.move_to(scooper_center_pose, motion = "cartesian", cartesian_fallback=False):
@@ -619,48 +612,48 @@ class Phase_1(Node):
 
         #GRASP
         #scooper grasp pose: 
-        # scooper_grasp_pose = self.grasp_scooper(scooper_center_pose)
+        scooper_grasp_pose = self.grasp_scooper(scooper_center_pose)
         self.get_logger().info(f"Scooper grasp pose!")
 
-        # if scooper_grasp_pose is None: 
-        #     self.get_logger().error(f"could not calculate scooper grasp pose")
-        #     return
+        if scooper_grasp_pose is None: 
+            self.get_logger().error(f"could not calculate scooper grasp pose")
+            return
 
-        # self.get_logger().info(f"Scooper grasp pose: {scooper_grasp_pose}")
+        self.get_logger().info(f"Scooper grasp pose: {scooper_grasp_pose}")
 
         #move to centroid along x,y, keep z up to hover over the handle
-        # if not self.arm_mover.move_to(scooper_grasp_pose, motion = "cartesian", cartesian_fallback=False):
-        #     self.get_logger().info(f"could not make it to scoop grasp location :/ ")
-        #     return 
+        if not self.arm_mover.move_to(scooper_grasp_pose, motion = "cartesian", cartesian_fallback=False):
+            self.get_logger().info(f"could not make it to scoop grasp location :/ ")
+            return 
 
         self.get_logger().info(f"made it to scooper grasp pose!")
 
 
         #HOLD
         #scooper hold pose: 
-        # scooper_hold_pose = self.hold_scooper(scooper_grasp_pose)
+        scooper_hold_pose = self.hold_scooper(scooper_grasp_pose)
 
-        # if scooper_hold_pose is None: 
-        #     self.get_logger().error(f"could not calculate scooper hold pose")
-        #     return
+        if scooper_hold_pose is None: 
+            self.get_logger().error(f"could not calculate scooper hold pose")
+            return
 
-        # self.get_logger().info(f"Scooper hold pose: {scooper_hold_pose}")
+        self.get_logger().info(f"Scooper hold pose: {scooper_hold_pose}")
 
         #move to centroid along z  to grasp the handle
-        # if not self.arm_mover.move_to(scooper_hold_pose, motion = "cartesian", cartesian_fallback=False):
-        #     self.get_logger().info(f"could not make it to scoop hold location :/ ")
-        #     return 
+        if not self.arm_mover.move_to(scooper_hold_pose, motion = "cartesian", cartesian_fallback=False):
+            self.get_logger().info(f"could not make it to scoop hold location :/ ")
+            return 
 
         self.get_logger().info(f"made it to scoop hold pose!")
 
 
-        #close that scoop! 
+        #close that scoop!  i keep it commented when running on the vm bc it sucks!
         # self.gripper(1.0)
 
         #move back up 
-        # if not self.arm_mover.move_to(scooper_grasp_pose, motion = "cartesian", cartesian_fallback=False):
-        #     self.get_logger().info(f"could not make it to scoop grasp location :/ ")
-        #     return 
+        if not self.arm_mover.move_to(scooper_grasp_pose, motion = "cartesian", cartesian_fallback=False):
+            self.get_logger().info(f"could not make it to scoop grasp location :/ ")
+            return 
 
         self.get_logger().info(f"made it back to scoop hold pose!")
 
@@ -715,6 +708,36 @@ class Phase_1(Node):
             return
 
         self.get_logger().info(f"scooped the bucket!!")
+
+        #move to sorting area
+        screw_sorting_pose = waypoints["sorting_screw"]
+
+        if not self.arm_mover.move_to(screw_sorting_pose, motion = "cartesian", cartesian_fallback=False):
+            self.get_logger().info(f"could not make it to the sorting location :/ ")
+            return 
+
+        self.get_logger().info(f"made it to sorting zone!")
+
+        #turn the bucket
+
+        turning_pose = waypoints["pouring_screw"]
+
+        if not self.arm_mover.move_to(turning_pose, motion = "cartesian", cartesian_fallback=False):
+            self.get_logger().info(f"could not pour the scoop :/ ")
+            return 
+
+        self.get_logger().info(f"poured the scoop!")
+
+
+        #return the bucket
+        
+        if not self.arm_mover.move_to(bucket_approach, motion = "cartesian", cartesian_fallback=False):
+            self.get_logger().info(f"could not put back the scoop! :/ ")
+            return 
+
+        self.get_logger().info(f"returned the scoop!")
+
+
 
 
 
