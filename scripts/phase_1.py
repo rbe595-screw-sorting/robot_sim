@@ -745,7 +745,79 @@ class Phase_1(Node):
 
 
 
+        #detecting tag: 
+        while time.time() < timeout: 
+            if self.apriltag_centroid is not None: 
+                break
             
+            time.sleep(0.1)
+
+        if self.bucket_tag_centroid is None: 
+            self.get_logger().warning("apriltag not detected here!")
+        #   #write something to do here if april tag not detected? 
+            #maybe do a little jiggle around like in hw 7 
+            return
+
+        self.get_logger().info(f"found the bucket at {self.bucket_tag_centroid}!")
+
+        bucket_approach = waypoints["bucket_approach"]
+
+        #CENTER 
+        #convert april tag centroid to robot pose:
+        bucket_center_pose = self.convert_to_pose(self.bucket_tag_centroid, bucket_approach)
+        self.get_logger().info(f"bucket approach pose: {bucket_center_pose}")
+
+        if bucket_center_pose is None: 
+            self.get_logger().error(f"could not calculate bucket center pose")
+            return
+
+        # self.get_logger().info(f"Scooper center pose: {bucket_center_pose}")
+
+        bucket_center_pose = self.enter_bucket(bucket_center_pose)
+
+        #move along x,y, keep z up to center along the scooper
+        if not self.arm_mover.move_to(bucket_center_pose, motion = "cartesian", cartesian_fallback=False):
+            self.get_logger().info(f"could not make it to bucket enter location :/ ")
+            return 
+
+        self.get_logger().info(f"made it to bucket center pose!")
+
+        #call function to scoop the bucket: 
+
+        if not self.scoop(bucket_center_pose):
+            self.get_logger().info(f"not able to scoop!!")
+            return
+
+        self.get_logger().info(f"scooped the bucket!!")
+
+        #move to sorting area
+        screw_sorting_pose = waypoints["sorting_screw"]
+
+        if not self.arm_mover.move_to(screw_sorting_pose, motion = "cartesian", cartesian_fallback=False):
+            self.get_logger().info(f"could not make it to the sorting location :/ ")
+            return 
+
+        self.get_logger().info(f"made it to sorting zone!")
+
+        #turn the bucket
+
+        turning_pose = waypoints["pouring_screw"]
+
+        if not self.arm_mover.move_to(turning_pose, motion = "cartesian", cartesian_fallback=False):
+            self.get_logger().info(f"could not pour the scoop :/ ")
+            return 
+
+        self.get_logger().info(f"poured the scoop!")
+
+
+        #return the bucket
+        
+        if not self.arm_mover.move_to(bucket_approach, motion = "cartesian", cartesian_fallback=False):
+            self.get_logger().info(f"could not put back the scoop! :/ ")
+            return 
+
+        self.get_logger().info(f"returned the scoop!")
+           
 
 
 def main(args=None):
