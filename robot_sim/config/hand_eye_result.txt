@@ -1,0 +1,2 @@
+# 29 samples, consistency mean 11.9 mm, max 39.1 mm
+ros2 run tf2_ros static_transform_publisher --x 0.06045 --y -0.01195 --z 0.05567 --qx 0.709124 --qy -0.004837 --qz 0.705032 --qw 0.007046 --frame-id end_effector_link --child-frame-id camera_link

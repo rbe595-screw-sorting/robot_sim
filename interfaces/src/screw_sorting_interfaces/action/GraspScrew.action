@@ -1,0 +1,8 @@
+# Goal
+int64 screw_id
+---
+# Result
+bool success
+---
+# Feedback
+string current_state

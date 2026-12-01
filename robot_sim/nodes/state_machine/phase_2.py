@@ -34,7 +34,8 @@ gripper_action = "/gen3_lite_2f_gripper_controller/gripper_cmd"
 waypoints = {
     "phase2_home" : (0.3, 0.06, 0.4, 1.0, 0.0, 0.0, 0.0),
     "phase2_floor" : (0.3, 0.06, 0.1142, 1.0, 0.0, 0.0, 0.0),
-    "phase2_alt_home" : (0.3, -0.1, 0.4, 1.0, 0.0, 0.0, 0.0)
+    "phase2_alt_home" : (0.3, -0.1, 0.4, 1.0, 0.0, 0.0, 0.0),
+    "intermediate" : (0.3, 0.15, 0.4, 1.0, 0.0, 0.0, 0.0)
     # "bin_location_guess" : (-0.2, -0.3, 0.3, 1.0, 0.0, 0.0, 0.0)
 }
 
@@ -49,7 +50,8 @@ waypoint_motion = {
 
     "phase2_home": "rrtconnect",
     "phase2_floor": "rrtconnect",
-    "screwattempt" : "rrtconnect"
+    "screwattempt" : "rrtconnect",
+    "intermediate" : "cartesian"
     # "bin_location_guess": "rrtconnect"
 
 }
@@ -117,6 +119,13 @@ class Phase_2(Node):
         self.get_logger().info(
             "Phase 2 control initialized!"
         )
+
+        self.grasp_attempts = 0
+        self.max_grasp_attempts = 5
+
+        self.grasp_in_progress = False
+        self.grasp_goal_handle = None
+
         self.create_timer(0.1, self.control_loop)
 
     #Localization
@@ -258,26 +267,38 @@ class Phase_2(Node):
         self.state = "PHASE1"
         self.localization_in_progress = False
     # Movement
-    def start_grasp(self, screw_id):
+    def start_grasp(self, screw_id=-1):
+
         if self.grasp_in_progress:
             return False
 
         if not self.grasp_client.server_is_ready():
-            self.get_logger().error('Grasp action server not available')
+            self.get_logger().error(
+                'Grasp action server not available'
+            )
             return False
 
         goal = GraspScrew.Goal()
         goal.screw_id = int(screw_id)
 
         self.grasp_in_progress = True
-        self.get_logger().info(f'Sending grasp request for screw {screw_id}')
+        self.grasp_attempts += 1
+
+        self.state = "PHASE2_GRASPING"
+
+        self.get_logger().info(
+            f'Grasp attempt {self.grasp_attempts}/'
+            f'{self.max_grasp_attempts}'
+        )
 
         future = self.grasp_client.send_goal_async(
             goal,
             feedback_callback=self.grasp_feedback_callback
         )
 
-        future.add_done_callback(self.grasp_goal_response_callback)
+        future.add_done_callback(
+            self.grasp_goal_response_callback
+        )
 
         return True
 
@@ -293,7 +314,12 @@ class Phase_2(Node):
         if not goal_handle.accepted:
             self.get_logger().error('Grasp goal rejected')
             self.grasp_in_progress = False
-            self.state = "ERROR"
+
+            if self.grasp_attempts < self.max_grasp_attempts:
+                self.state = "PHASE2_SELECT"
+            else:
+                self.state = "ERROR"
+
             return
 
         self.grasp_goal_handle = goal_handle
@@ -308,22 +334,53 @@ class Phase_2(Node):
             f'Grasp state: {feedback.current_state}'
         )
     def grasp_result_callback(self, future):
+
         self.grasp_in_progress = False
 
         try:
             action_result = future.result()
             result = action_result.result
-        except Exception as e:
-            self.get_logger().error(f'Grasp action failed: {e}')
-            self.state = "ERROR"
-            return
 
-        if result.success:
-            self.get_logger().info('Grasp successful!')
+        except Exception as e:
+
+            self.get_logger().error(
+                f'Grasp action failed: {e}'
+            )
+
+            result = None
+
+        if result is not None and result.success:
+
+            self.get_logger().info(
+                'Grasp successful!'
+            )
+
+            # Reset attempts for the next screw
+            self.grasp_attempts = 0
+
             self.state = "DEPOSIT"
+
         else:
-            self.get_logger().error('Grasp failed')
-            self.state = "ERROR"
+
+            self.get_logger().warning(
+                f'Grasp attempt {self.grasp_attempts} failed'
+            )
+
+            if self.grasp_attempts < self.max_grasp_attempts:
+
+                self.get_logger().info(
+                    'Returning to screw selection for another attempt'
+                )
+
+                self.state = "PHASE2_SELECT"
+
+            else:
+
+                self.get_logger().error(
+                    'Maximum grasp attempts exceeded'
+                )
+
+                self.state = "ERROR"
         
     def move(self, target):
 
@@ -454,21 +511,40 @@ class Phase_2(Node):
 
         elif self.state == "PHASE2":
 
-            # TODO: Replace with actual screw detection
-            scan = [0, 0, 0]
+            self.state = "PHASE2_SELECT"
 
-            if len(scan) == 0:
-                self.state = "PHASE1"
+
+        elif self.state == "PHASE2_SELECT":
+
+            if self.grasp_attempts >= self.max_grasp_attempts:
+                self.get_logger().error(
+                    "No more grasp attempts available"
+                )
+                self.state = "ERROR"
                 return
 
-            # Start grasp action
             if not self.start_grasp(-1):
+
+                self.get_logger().error(
+                    "Unable to start grasp action"
+                )
+
                 self.state = "ERROR"
 
             return
 
 
+        elif self.state == "PHASE2_GRASPING":
+
+            # Wait for asynchronous grasp action callback.
+            return
+
+
         elif self.state == "DEPOSIT":
+
+            if not self.move('intermediate'):
+                    self.state = "ERROR"
+                    return
 
             # Bin Deposit
             tf = self.feature_transforms['container_0_4'].transform
@@ -478,7 +554,7 @@ class Phase_2(Node):
             waypoint = (
                 p.x,
                 p.y,
-                p.z + 0.1475,
+                p.z + 0.176,
                 1.0,
                 0.0,
                 0.0,
@@ -496,7 +572,7 @@ class Phase_2(Node):
             waypoint = (
                 p.x,
                 p.y,
-                p.z + 0.1675,
+                p.z + 0.22,
                 1.0,
                 0.0,
                 0.0,
@@ -515,7 +591,7 @@ class Phase_2(Node):
                 return
 
             
-            self.state = "PHASE2"
+            self.state = "PHASE2_SELECT"
 
 
 # MAIN

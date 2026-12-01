@@ -27,8 +27,13 @@ from rclpy.qos import qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, Image
 from visualization_msgs.msg import Marker, MarkerArray
- 
- 
+from ament_index_python.packages import get_package_share_directory
+from pathlib import Path
+package_share = Path(
+    get_package_share_directory('cv_node')
+)
+
+model_path = package_share / 'weights' / 'screwSegmentationModel.pt'
 def quat_to_rot(q):
     x, y, z, w = q.x, q.y, q.z, q.w
     return np.array([
@@ -44,7 +49,7 @@ class Detection(Node):
  
         # ---------------- parameters ----------------
         # general
-        self.declare_parameter('detector', 'classical')      # classical | yolo | hybrid
+        self.declare_parameter('detector', 'yolo')      # classical | yolo | hybrid
         self.declare_parameter('rate_hz', 5.0)
         self.declare_parameter('world_frame', 'base_link')
         self.declare_parameter('screw_frame_prefix', 'screw')
@@ -73,14 +78,14 @@ class Detection(Node):
         self.declare_parameter('duplicate_distance', 20)
  
         # YOLO
-        self.declare_parameter('model_path', 'weights/best.pt')
+        self.declare_parameter('model_path', str(model_path))
         self.declare_parameter('confidence', 0.5)
         self.declare_parameter('inference_dev', 'amd')       # amd | nvidia | cpu
  
         # 3D position
-        self.declare_parameter('position_mode', 'plane')     # plane | depth | fixed
-        self.declare_parameter('plane_z', 0.0)               # z of screw centre in world_frame (plane mode)
-        self.declare_parameter('fixed_depth', 0.1142)        # m (fixed mode)
+        self.declare_parameter('position_mode', 'depth')     # plane | depth | fixed
+        self.declare_parameter('plane_z', -0.1135)               # z of screw centre in world_frame (plane mode)
+        self.declare_parameter('fixed_depth', 0.1135)        # m (fixed mode)
         self.declare_parameter('color_topic', '/camera/camera/color/image_raw')
         self.declare_parameter('info_topic', '/camera/camera/color/camera_info')
         self.declare_parameter('depth_topic', '/camera/camera/aligned_depth_to_color/image_raw')
@@ -92,8 +97,12 @@ class Detection(Node):
         self.declare_parameter('max_misses', 5)
  
         # visualisation
-        self.declare_parameter('marker_size', 0.02)
- 
+        self.declare_parameter('marker_size', 0.01)
+
+        # self.declare_parameter('move_trans', 0.002)   # m between consecutive frames => "moving"
+        # self.declare_parameter('move_rot', 0.003)     # rad between consecutive frames => "moving"
+        self.declare_parameter('move_trans', 0.1)   # m between consecutive frames => "moving"
+        self.declare_parameter('move_rot', 0.1)     # rad between consecutive frames => "moving"
         p = lambda n: self.get_parameter(n).value
         self.detector = p('detector')
         self.world_frame = p('world_frame')
@@ -128,7 +137,11 @@ class Detection(Node):
         self.min_hits = p('min_hits')
         self.max_misses = p('max_misses')
         self.marker_size = p('marker_size')
- 
+        self.declare_parameter('imgsz', 960)
+        self.imgsz = p('imgsz')
+        self.class_names = ['screw']
+        self.move_trans = p('move_trans')
+        self.move_rot = p('move_rot')
         self.add_on_set_parameters_callback(self.on_param_change)
  
         # ---------------- state ----------------
@@ -144,10 +157,12 @@ class Detection(Node):
         self.reject_counts = {}
         self.model = None
         self.device = 'cpu'
+        self.prev_cam = None
  
         # ---------------- YOLO (optional) ----------------
         if self.detector in ('yolo', 'hybrid'):
             self._load_yolo(p('model_path'), p('inference_dev'))
+            
  
         # ---------------- ROS I/O ----------------
         self.tf_buffer = tf2_ros.Buffer()
@@ -175,6 +190,16 @@ class Detection(Node):
     # =====================================================================
     # setup helpers / callbacks
     # =====================================================================
+    def cam_moving(self, R, t):
+        """True if the camera pose changed since the previous processed frame."""
+        prev, self.prev_cam = self.prev_cam, (R, t)
+        if prev is None:
+            return False
+        dpos = np.linalg.norm(t - prev[1])
+        cos_a = (np.trace(prev[0].T @ R) - 1.0) / 2.0
+        dang = math.acos(max(-1.0, min(1.0, cos_a)))
+        return dpos > self.move_trans or dang > self.move_rot
+    
     def _load_yolo(self, model_path, dev):
         try:
             from ultralytics import YOLO
@@ -213,6 +238,7 @@ class Detection(Node):
         'track_match_dist': 'match_dist', 'track_alpha': 'alpha',
         'min_hits': 'min_hits', 'max_misses': 'max_misses',
         'marker_size': 'marker_size',
+        'imgsz': 'imgsz',
     }
  
     def on_param_change(self, params):
@@ -380,21 +406,182 @@ class Detection(Node):
         return self.remove_duplicates(cands)
  
     def detect_yolo(self, bgr):
-        result = self.model(bgr, conf=self.conf_thres, device=self.device, verbose=False)[0]
-        try:
-            self.debug_yolo.publish(self.br.cv2_to_imgmsg(result.plot(), encoding='bgr8'))
-        except Exception:
-            pass
+
+        # ---------------------------------------------------------
+        # Run inference
+        # ---------------------------------------------------------
+
+        results = self.model.predict(
+            source=bgr,
+            imgsz=self.imgsz,
+            conf=self.conf_thres,
+            device=self.device,
+            verbose=False,
+        )
+
+        result = results[0]
+
         dets = []
-        xyxy = result.boxes.xyxy.cpu().numpy()
-        confs = result.boxes.conf.cpu().numpy()
-        for (x1, y1, x2, y2), conf in zip(xyxy, confs):
-            w, h = x2 - x1, y2 - y1
+
+        # ---------------------------------------------------------
+        # Extract oriented bounding boxes
+        # ---------------------------------------------------------
+
+        if result.obb is None or len(result.obb) == 0:
+            self.debug_yolo.publish(
+                self.br.cv2_to_imgmsg(bgr, encoding='bgr8')
+            )
+            return dets
+
+        corners = result.obb.xyxyxyxy.cpu().numpy()
+        confidences = result.obb.conf.cpu().numpy()
+        classes = result.obb.cls.cpu().numpy().astype(int)
+
+        annotated = bgr.copy()
+
+        # ---------------------------------------------------------
+        # Process detections
+        # ---------------------------------------------------------
+
+        for points, confidence, class_id in zip(
+            corners, confidences, classes
+        ):
+
+            points = np.asarray(points, dtype=np.float32)
+
+            # Four corners of the oriented bounding box
+            p0, p1, p2, p3 = points
+
+            # Calculate the center
+            obb_contour = points.reshape((-1, 1, 2)).astype(np.float32)
+
+            m = cv2.moments(obb_contour)
+
+            if m['m00'] == 0:
+                continue
+
+            centroid = np.array([
+                m['m10'] / m['m00'],
+                m['m01'] / m['m00'],
+            ])
+
+            # Calculate the four edge vectors
+            edges = [
+                p1 - p0,
+                p2 - p1,
+                p3 - p2,
+                p0 - p3,
+            ]
+
+            # The longest edge represents the screw's long axis
+            axis = max(edges, key=lambda e: np.linalg.norm(e))
+
+            axis_length = np.linalg.norm(axis)
+
+            if axis_length < 1e-6:
+                continue
+
+            axis = axis / axis_length
+
+            # Axis-aligned bounding box, useful for hybrid detection
+            xmin = float(np.min(points[:, 0]))
+            xmax = float(np.max(points[:, 0]))
+            ymin = float(np.min(points[:, 1]))
+            ymax = float(np.max(points[:, 1]))
+
+            bbox = (
+                int(xmin),
+                int(ymin),
+                int(xmax - xmin),
+                int(ymax - ymin),
+            )
+
+            # OBB area using the shoelace formula
+            area = 0.5 * abs(
+                np.dot(points[:, 0], np.roll(points[:, 1], 1))
+                - np.dot(points[:, 1], np.roll(points[:, 0], 1))
+            )
+
+            class_name = (
+                self.class_names[class_id]
+                if 0 <= class_id < len(self.class_names)
+                else str(class_id)
+            )
+
             dets.append({
-                'centroid': ((x1 + x2) / 2, (y1 + y2) / 2),
-                'axis': np.array([1.0, 0.0]) if w >= h else np.array([0.0, 1.0]),  # rough
-                'bbox': (int(x1), int(y1), int(w), int(h)),
-                'contour': None, 'area': w * h, 'conf': float(conf)})
+                'centroid': (
+                    float(centroid[0]),
+                    float(centroid[1]),
+                ),
+
+                'axis': axis,
+
+                'bbox': bbox,
+
+                'obb': points,
+
+                'contour': None,
+
+                'area': float(area),
+
+                'conf': float(confidence),
+
+                'class_id': int(class_id),
+
+                'class_name': class_name,
+            })
+
+            # -----------------------------------------------------
+            # Debug visualization
+            # -----------------------------------------------------
+
+            pts = np.round(points).astype(np.int32)
+
+            cv2.polylines(
+                annotated,
+                [pts],
+                isClosed=True,
+                color=(0, 255, 0),
+                thickness=1,
+                lineType=cv2.LINE_AA,
+            )
+
+            label = f"{class_name} {confidence:.2f}"
+
+            x, y = pts[0]
+
+            cv2.putText(
+                annotated,
+                label,
+                (int(x), max(int(y) - 8, 15)),
+                cv2.FONT_HERSHEY_PLAIN,
+                0.1,
+                (255, 255, 255),
+                1,
+                cv2.LINE_AA,
+            )
+
+            # Draw the estimated long axis
+            center = tuple(np.round(centroid).astype(int))
+
+            axis_end = tuple(
+                np.round(centroid + axis * 25).astype(int)
+            )
+
+            cv2.line(
+                annotated,
+                center,
+                axis_end,
+                (0, 0, 255),
+                1,
+                cv2.LINE_AA,
+            )
+
+        # Publish YOLO debug image
+        self.debug_yolo.publish(
+            self.br.cv2_to_imgmsg(annotated, encoding='bgr8')
+        )
+
         return dets
  
     def detect(self, bgr):
@@ -608,6 +795,10 @@ class Detection(Node):
         if cam_tf is None:
             return
         R, t = cam_tf
+
+        if self.cam_moving(R, t):
+            self.tracks = []      # drop anything seen while moving
+            return
  
         candidates = self.detect(bgr)
         overlay = bgr.copy()
@@ -636,8 +827,43 @@ class Detection(Node):
             label_px.append((int(u), int(v)))
  
             # debug overlay
+            # Draw only the oriented bounding box
+            # if c.get('obb') is not None:
+            #     cv2.polylines(
+            #         overlay,
+            #         [np.round(c['obb']).astype(np.int32)],
+            #         isClosed=True,
+            #         color=(0, 255, 0),
+            #         thickness=1,
+            #         lineType=cv2.LINE_AA,
+            #     )
             if c['contour'] is not None:
-                cv2.drawContours(overlay, [c['contour']], -1, (255, 255, 0), 1)
+                cv2.drawContours(
+                    overlay,
+                    [c['contour']],
+                    -1,
+                    (255, 255, 0),
+                    1,
+                )
+
+            if c.get('obb') is not None:
+                cv2.polylines(
+                    overlay,
+                    [np.round(c['obb']).astype(np.int32)],
+                    isClosed=True,
+                    color=(0, 255, 0),
+                    thickness=2,
+                )
+
+                cv2.putText(
+                    overlay,
+                    f"{c.get('class_name', 'screw')} {c['conf']:.2f}",
+                    (int(u) + 8, int(v) + 35),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.45,
+                    (0, 255, 0),
+                    1,
+                )
             cv2.drawMarker(overlay, (int(u), int(v)), (0, 255, 0), cv2.MARKER_CROSS, 14, 2)
             cv2.line(overlay, (int(u), int(v)), (int(u2), int(v2)), (0, 0, 255), 2)
             cv2.putText(overlay, f"{p_world[0]:.3f},{p_world[1]:.3f},{p_world[2]:.3f}",
@@ -662,14 +888,14 @@ class Detection(Node):
         self.publish_tracks()
  
         # tag each detection with its track ID: green = confirmed (TF is published), orange = tentative
-        by_id = {t['id']: t for t in self.tracks}
-        for (u, v), tid in zip(label_px, ids):
-            tr = by_id.get(tid)
-            confirmed = tr is not None and tr['hits'] >= self.min_hits
-            color = (0, 255, 0) if confirmed else (0, 165, 255)
-            text = f"#{tid}" if confirmed else f"#{tid} ({tr['hits'] if tr else 0}/{self.min_hits})"
-            cv2.putText(overlay, text, (u + 8, v - 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4)
-            cv2.putText(overlay, text, (u + 8, v - 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2)
+        # by_id = {t['id']: t for t in self.tracks}
+        # for (u, v), tid in zip(label_px, ids):
+        #     tr = by_id.get(tid)
+        #     confirmed = tr is not None and tr['hits'] >= self.min_hits
+        #     color = (0, 255, 0) if confirmed else (0, 165, 255)
+        #     text = f"#{tid}" if confirmed else f"#{tid} ({tr['hits'] if tr else 0}/{self.min_hits})"
+        #     cv2.putText(overlay, text, (u + 8, v - 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4)
+        #     cv2.putText(overlay, text, (u + 8, v - 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2)
  
         self.debug_cv.publish(self.br.cv2_to_imgmsg(overlay, encoding='bgr8'))
  

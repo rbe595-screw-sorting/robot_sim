@@ -56,26 +56,28 @@ class GraspExecutor(Node):
             '/gen3_lite_2f_gripper_controller/gripper_cmd',
             callback_group=self.motion_client_group
         )
-
+        self.declare_parameter('screw_wait_timeout', 5.0)   # s to wait for a screw when id == -1
+        self.declare_parameter('ee_frame', 'tool_frame')
         self.declare_parameter('observations_topic', '/screw_observations')
         self.declare_parameter('base_frame', 'base_link')          # must match detector world_frame
         self.declare_parameter('screw_frame_prefix', 'screw')
-        self.declare_parameter('seed_max_age', 2.0)                # s, max age of the screw_<id> TF
+        self.declare_parameter('seed_max_age', 0.5)                # s, max age of the screw_<id> TF
 
         # staged approach: fingertip z (base frame, m) at which each estimate is taken
-        self.declare_parameter('stage_heights', [0.35, 0.20, 0.10])
+        self.declare_parameter('stage_heights', [0.35, 0.15, 0.1])
         self.declare_parameter('skip_first_stage_move', True)      # arm is already at the high view pose
         self.declare_parameter('settle_time', 2.0)                 # s to wait after each move
         self.declare_parameter('num_samples', 10)
-        self.declare_parameter('max_position_spread', 0.005)       # m, std dev of samples
-        self.declare_parameter('stage_timeout', 15.0)              # s per estimate
+        self.declare_parameter('max_position_spread', 0.003)       # m, std dev of samples
+        self.declare_parameter('stage_timeout', 3.0)              # s per estimate
         self.declare_parameter('reacquire_radius', 0.05)           # m, only follow screws this close to last estimate
 
         # grasp
-        self.declare_parameter('grasp_z', 0.0)                     # fingertip z at grasp (base frame)
-        self.declare_parameter('lift_height', 0.20)                # m above grasp_z after closing
-        self.declare_parameter('tcp_offset', 0.1147)                # tool0 -> fingertips (m)
-        self.declare_parameter('min_z', -0.005)                    # abort if fingertips would go below
+        self.declare_parameter('grasp_z', 0.00)                     # fingertip z at grasp (base frame)
+        self.declare_parameter('lift_height', 0.30)                # m above grasp_z after closing
+        # self.declare_parameter('tcp_offset', 0.1147)  
+        self.declare_parameter('tcp_offset', 0.110)                # tool0 -> fingertips (m)
+        self.declare_parameter('min_z', -0.110)                    # abort if fingertips would go below
         self.declare_parameter('finger_close_axis', 'y')           # tool axis fingers close along: x | y
         self.declare_parameter('yaw_offset_deg', 0.0)
 
@@ -93,7 +95,7 @@ class GraspExecutor(Node):
         self.declare_parameter('grasp_offset_y', 0.0)
         # self.declare_parameter('tool_offset_x', 0.007)
         # self.declare_parameter('tool_offset_y', 0.002)
-        self.declare_parameter('tool_offset_x', 0.00)
+        self.declare_parameter('tool_offset_x', -0.00)
         self.declare_parameter('tool_offset_y', 0.00)
 
         self.p = lambda name: self.get_parameter(name).value
@@ -126,31 +128,50 @@ class GraspExecutor(Node):
         self.samples_lock = Lock()
         self.gate_center = (0.0, 0.0)
         self.t_min_ns = 0
+        self.resolved_id = None
         self.last_tool_yaw = None
         
-
+    def current_tool_yaw(self):
+        """Yaw of the tool x axis in base frame, from the live EE TF (None if unavailable)."""
+        try:
+            tf = self.tf_buffer.lookup_transform(
+                self.p('base_frame'), self.p('ee_frame'), Time())
+        except TransformException:
+            return None
+        q = tf.transform.rotation
+        x_t = R.from_quat([q.x, q.y, q.z, q.w]).apply([1.0, 0.0, 0.0])
+        return math.atan2(x_t[1], x_t[0])
+    
     async def execute_callback(self, goal_handle):
         try:
             feedback = GraspScrew.Feedback()
             result = GraspScrew.Result()
 
-            seed, reason = self.lookup_seed(
-                goal_handle.request.screw_id
-            )
+            screw_id = goal_handle.request.screw_id
+            if screw_id == -1:
+                feedback.current_state = 'waiting for screw'
+                goal_handle.publish_feedback(feedback)
+                screw_id = self.wait_for_closest_screw(float(self.p('screw_wait_timeout')))
+                if screw_id is None:
+                    self.get_logger().error("No screw appeared within the wait timeout")
+                    result.success = False
+                    goal_handle.abort()
+                    return result
 
+            seed, reason = self.lookup_seed(screw_id)
             if seed is None:
-
+                self.get_logger().error(reason)
                 result.success = False
                 goal_handle.abort()
-
                 return result
 
-            x, y, yaw = seed    
+            x, y, yaw = seed 
+            self.get_logger().info(f"grasp target seed: x={x:.3f} y={y:.3f} yaw={math.degrees(yaw):.1f} deg")   
             original_yaw = yaw        
             heights = [float(h) for h in self.p('stage_heights')]
             grasp_z = float(self.p('grasp_z'))
             lift_z = grasp_z + float(self.p('lift_height'))
-            self.last_tool_yaw = None
+            self.last_tool_yaw = self.current_tool_yaw()
 
             feedback.current_state = 'opening gripper'
             if not self.gripper(float(self.p('gripper_approach_position'))):
@@ -186,13 +207,15 @@ class GraspExecutor(Node):
             feedback.current_state = 'aligning'
             goal_handle.publish_feedback(feedback)
 
-            if not self.move_tcp(x, y, heights[-1], q):       # rotate/centre at the last stage height
+            xFinal = x+self.p('tool_offset_x')
+            yFinal = y+self.p('tool_offset_y')
+            if not self.move_tcp(xFinal, yFinal, heights[-1], q):       # rotate/centre at the last stage height
                 raise RuntimeError("Failed to reach above screw ")
 
             feedback.current_state = 'descending'
             goal_handle.publish_feedback(feedback)
 
-            if not self.move_tcp(x, y, grasp_z, q):           # straight down
+            if not self.move_tcp(xFinal, yFinal, grasp_z, q):           # straight down
                 raise RuntimeError("Failed to reach screw")
 
             feedback.current_state = 'closing'
@@ -203,7 +226,7 @@ class GraspExecutor(Node):
                 pass
             feedback.current_state = 'lifting'
             goal_handle.publish_feedback(feedback)
-            if not self.move_tcp(x, y, lift_z, q):
+            if not self.move_tcp(xFinal, yFinal, lift_z, q):
                 raise RuntimeError("Failed to lift screw")
 
             result.success = True
@@ -230,56 +253,80 @@ class GraspExecutor(Node):
 
 
         
-        
     def goal_callback(self, request):
-
         with self.busy_lock:
-
             if self.busy:
                 return GoalResponse.REJECT
-
-            seed, reason = self.lookup_seed(request.screw_id)
-
-            if seed is None:
-                self.get_logger().warning(reason)
-                return GoalResponse.REJECT
-
+            if request.screw_id != -1:
+                seed, reason = self.lookup_seed(request.screw_id)
+                if seed is None:
+                    self.get_logger().warning(reason, throttle_duration_sec=2.0)
+                    return GoalResponse.REJECT
             self.busy = True
-
         return GoalResponse.ACCEPT
-    
+
+    def wait_for_closest_screw(self, timeout):
+        deadline = time.monotonic() + timeout
+        while rclpy.ok() and time.monotonic() < deadline:
+            sid = self.closest_screw_id()
+            if sid is not None:
+                return sid
+            time.sleep(0.2)
+        return None
+
     def cancel_callback(self, goal_handle):
         self.get_logger().info("Cancellation requested")
 
         return CancelResponse.ACCEPT
 
     #Perception
-    def available_screw_ids(self):
-        """IDs whose screw_<id> TF is currently being published (fresh)."""
+    def available_screws(self):
+        """[(id, x, y), ...] for screw_<id> TFs that are currently fresh."""
         prefix = f"{self.p('screw_frame_prefix')}_"
+        base = self.p('base_frame')
         names = re.findall(r'Frame (\S+) exists', self.tf_buffer.all_frames_as_string())
-        ids = []
+        screws = []
         for n in names:
-            if n.startswith(prefix) and n[len(prefix):].isdigit():
-                try:
-                    tf = self.tf_buffer.lookup_transform(self.p('base_frame'), n, Time())
-                except TransformException:
-                    continue
-                age = (self.get_clock().now() - Time.from_msg(tf.header.stamp)).nanoseconds * 1e-9
-                if age <= float(self.p('seed_max_age')):
-                    ids.append(int(n[len(prefix):]))
-        return sorted(ids)
+            if not (n.startswith(prefix) and n[len(prefix):].isdigit()):
+                continue
+            try:
+                tf = self.tf_buffer.lookup_transform(base, n, Time())
+            except TransformException:
+                continue
+            age = (self.get_clock().now() - Time.from_msg(tf.header.stamp)).nanoseconds * 1e-9
+            if age <= float(self.p('seed_max_age')):
+                t = tf.transform.translation
+                screws.append((int(n[len(prefix):]), t.x, t.y))
+        return screws
 
+    def available_screw_ids(self):
+        return sorted(s[0] for s in self.available_screws())
+    def closest_screw_id(self):
+        """ID of the fresh screw nearest (in x/y) to directly below the end effector."""
+        screws = self.available_screws()
+        if not screws:
+            return None
+
+        try:
+            ee = self.tf_buffer.lookup_transform(
+                self.p('base_frame'), self.p('ee_frame'), Time()).transform.translation
+        except TransformException as exc:
+            self.get_logger().warning(
+                f"EE TF unavailable ({exc}); falling back to lowest screw ID")
+            return min(s[0] for s in screws)
+
+        best = min(screws, key=lambda s: math.hypot(s[1] - ee.x, s[2] - ee.y))
+        self.get_logger().info(
+            f"auto-select: screw_{best[0]} at ({best[1]:.3f}, {best[2]:.3f}), "
+            f"{math.hypot(best[1] - ee.x, best[2] - ee.y):.3f} m from EE xy "
+            f"({ee.x:.3f}, {ee.y:.3f}); candidates={[(s[0], round(s[1], 3), round(s[2], 3)) for s in screws]}")
+        return best[0]
     def lookup_seed(self, screw_id):
         """(x, y, yaw) of screw_<id> from TF, or (None, reason)."""
         if screw_id == -1:
-
-            available = self.available_screw_ids()
-
-            if not available:
+            screw_id = self.closest_screw_id()
+            if screw_id is None:
                 return None, "No screws currently tracked"
-
-            screw_id = available[0]
 
 
         child = f"{self.p('screw_frame_prefix')}_{screw_id}"
@@ -333,6 +380,7 @@ class GraspExecutor(Node):
 
     def estimate_screw(self, center_xy):
         """Settle, then average N raw observations near center_xy. Returns (x, y, yaw) or None."""
+        self.get_logger().info(f"estimate_screw: gate={center_xy}")
         n = int(self.p('num_samples'))
         max_spread = float(self.p('max_position_spread'))
         timeout = float(self.p('stage_timeout'))

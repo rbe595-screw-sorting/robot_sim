@@ -24,13 +24,13 @@ def generate_launch_description():
         ),
 
         # Perception
-        Node(
-            package='robot_sim',
-            executable='detection',
-            name='detection',
-            output='screen',
-            parameters=[config_file]
-        ),
+        # Node(
+        #     package='robot_sim',
+        #     executable='detection',
+        #     name='detection',
+        #     output='screen',
+        #     parameters=[config_file]
+        # ),
         Node(
             package='robot_sim',
             executable='aruco_detection',
