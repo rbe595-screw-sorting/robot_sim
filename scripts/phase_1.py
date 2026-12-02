@@ -152,6 +152,8 @@ class Phase_1(Node):
 
         self.bridge = CvBridge()
 
+        #sub for gazebo: /wrist_mounted_camera/image
+        #real life: camera/camera/color/image_raw
         self.wrist_image = None; 
         self.wrist_image_subscriber = self.create_subscription(Image, '/wrist_mounted_camera/image', self.wrist_image_callback, qos_profile_sensor_data)
         self.image_pub = self.create_publisher(Image, '/perception/annotated_image', 10)
@@ -187,9 +189,14 @@ class Phase_1(Node):
             if tag_id == self.bucket_tag_id:
                 self.bucket_tag_centroid = centroid
 
-            if not self.bucket_identified:
-                self.get_logger().info(f"bucket AT detected at {centroid}!")
-                self.bucket_identified = True
+                if not self.bucket_identified:
+                    self.get_logger().info(f"bucket AT detected at {centroid}!")
+                    self.bucket_identified = True
+
+
+            # else:
+                # self.get_logger().info(f"different apriltag detected at {centroid}!")
+                
             
             # self.get_logger().info(f"scooper AT detected at {self.apriltag_centroid}")
 
@@ -208,154 +215,6 @@ class Phase_1(Node):
             f"z={msg.pose.position.z:.3f}"
         )
 
-    def detect_edges(self, image, lower_threshold=50, upper_threshold=150, blur_kernel=(5, 5)):
-        """
-        Apply Gaussian blur and Canny edge detection.
-
-        Args:
-            image: Input BGR or grayscale image.
-            lower_threshold: Canny lower threshold.
-            upper_threshold: Canny upper threshold.
-            blur_kernel: Gaussian blur kernel size.
-
-        Returns:
-            edges: Binary edge image (uint8).
-        """
-
-        # Convert to grayscale if necessary
-        if len(image.shape) == 3:
-            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-        else:
-            gray = image.copy()
-
-        # Reduce noise
-        blur = cv2.GaussianBlur(gray, blur_kernel, 0)
-
-        # Canny edge detection
-        edges = cv2.Canny(
-            blur,
-            lower_threshold,
-            upper_threshold
-        )
-
-        return edges
-
-    def find_oriented_bounding_boxes(
-            self,
-            edges,
-            min_area=100,
-            max_area=None
-        ):
-            """
-            Extract contours and calculate oriented bounding boxes.
-    
-            Args:
-                edges: Binary edge image from detect_edges().
-                min_area: Minimum contour area to retain.
-                max_area: Maximum contour area (None disables limit).
-    
-            Returns:
-                List of dictionaries containing:
-                    center: (cx, cy)
-                    size: (width, height)
-                    angle: Rotation in degrees
-                    corners: Four bounding box corner coordinates
-                    contour: Original contour
-            """
-    
-            contours, hierarchy = cv2.findContours(
-                edges,
-                cv2.RETR_EXTERNAL,
-                cv2.CHAIN_APPROX_SIMPLE
-            )
-    
-            bounding_boxes = []
-    
-            for contour in contours:
-    
-                # Filter by contour area
-                area = cv2.contourArea(contour)
-    
-                if area < min_area:
-                    continue
-    
-                if max_area is not None and area > max_area:
-                    continue
-    
-                # Calculate minimum-area rotated rectangle
-                rect = cv2.minAreaRect(contour)
-    
-                (cx, cy), (width, height), angle = rect
-    
-                # Convert rectangle to four corner coordinates
-                corners = cv2.boxPoints(rect)
-                corners = np.intp(corners)
-    
-                bounding_boxes.append({
-                    "center": (cx, cy),
-                    "size": (width, height),
-                    "angle": angle,
-                    "corners": corners,
-                    "contour": contour
-                })
-    
-            return bounding_boxes
-
-    #getting the pose:
-    def ik(self, waypoint):
-        request = GetPositionIK.Request()
-
-        request.ik_request.group_name = arm_group
-        request.ik_request.ik_link_name = ee_link
-        request.ik_request.pose_stamped.header.frame_id = base_frame
-        request.ik_request.pose_stamped.header.stamp = (self.get_clock().now().to_msg())
-
-        x, y, z, qx, qy, qz, qw = waypoint
-
-        pose = request.ik_request.pose_stamped.pose
-
-        pose.position.x = x
-        pose.position.y = y
-        pose.position.z = z
-
-        pose.orientation.x = qx
-        pose.orientation.y = qy
-        pose.orientation.z = qz
-        pose.orientation.w = qw
-
-        #need to look into these more:
-        request.ik_request.avoid_collisions = True
-        request.ik_request.robot_state.is_diff = True
-        request.ik_request.timeout.sec = 2
-
-        #if IK timesout:
-        if not self.ik_client.wait_for_service(timeout_sec = 5.0):
-            self.get_logger().error("MoveIt IK service unavailable :( ")
-            return None
-        
-        future = self.ik_client.call_async(request)
-        rclpy.spin_until_future_complete(self, future)
-
-        response = future.result()
-
-        #if IK doesnt get a valid response:
-        if response is None: 
-            self.get_logger().error("IK request failed :(")
-            return None
-
-        #if it fails anyway: 
-        if response.error_code.val != MoveItErrorCodes.SUCCESS:
-            self.get_logger().error(f"IK failure: {response.error_code.val}")
-            return None
-
-        #if it succeeds:
-        joint_state = response.solution.joint_state
-        joint_positions = dict(zip(joint_state.name, joint_state.position))
-
-        return [
-            joint_positions[joint]
-            for joint in joints
-        ]
 
     #executing the poses: 
     def move(self, waypoint):
@@ -496,7 +355,7 @@ class Phase_1(Node):
         return grasping_x, grasping_y, z, qx, qy, qz, qw
 
     def hold_scooper(self, location):
-#       take the curr location & add an offset to grab the scooper! 
+       #take the curr location & add an offset to grab the scooper! 
 
         x, y, z, qx, qy, qz, qw = location
 
@@ -672,7 +531,7 @@ class Phase_1(Node):
             time.sleep(0.1)
 
         if self.bucket_tag_centroid is None: 
-            self.get_logger().warning("apriltag not detected here!")
+            self.get_logger().warning("bucket apriltag not detected here!")
         #   #write something to do here if april tag not detected? 
             #maybe do a little jiggle around like in hw 7 
             return

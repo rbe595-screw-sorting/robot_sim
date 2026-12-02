@@ -149,7 +149,7 @@
     </include>
     <include>
         <name>Scooper</name>
-        <pose>0.3 0.0 0.0 1.57 0 3.14</pose>
+        <pose>0.3 0.0 0.0001 1.57 0 3.14</pose>
         <uri>model://rbe595_scooper</uri>
         <!-- trying to find the scooper! -->
     </include>
