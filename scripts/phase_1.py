@@ -45,7 +45,6 @@ from rclpy.time import Time
 
 from scipy.spatial.transform import Rotation
 
-
 arm_group = "arm"
 base_frame = "base_link"
 ee_link = "end_effector_link"
@@ -71,13 +70,13 @@ waypoints = {
     #bucket at located at 0.05 -0.2 0 0 0 0
     #screw sorting located at -0.3, 0, 1.57, 0, 1.57
 
-    "scooper_approach": (0.2, 0.0, 0.3, 1.0, 0.0, 0.0, 0.0), 
+    "scooper_approach": (0.4, -0.15, 0.25, 1.0, 0.0, 0.0, 0.0), 
     
-    "bucket_approach" : (0.05, -0.2, 0.3, 1.0, 0, 0, 0),
+    "bucket_approach" : (0.13, -0.15, 0.3, 1.0, 0, 0, 0),
 
-    "sorting_screw" : (0.3, -0.4, 0.5, 1.0, 0.0, 0.0, 0.0),
+    "sorting_screw" : (0.3, -0.4, 0.2, 1.0, 0.0, 0.0, 0.0),
 
-    "pouring_screw" : (0.3, -0.4, 0.5,  0.7071, 0.7071, 0.0, 0.0),
+    "pouring_screw" : (0.3, -0.4, 0.2,  0.7071, 0.7071, 0.0, 0.0),
 
 } 
 
@@ -123,7 +122,9 @@ class Phase_1(Node):
         self.image_center_x = None
         self.image_center_y = None
 
-        self.camera_frame = 'color_optical_frame'
+        self.camera_frame = 'camera_color_optical_frame'
+        #for sim: 'color_optical_frame'
+        #for real: 'camera_color_optical_frame'
 
         #april tag init: 
         self.apriltag_detector = AprilTagDetector()
@@ -155,7 +156,7 @@ class Phase_1(Node):
         #sub for gazebo: /wrist_mounted_camera/image
         #real life: camera/camera/color/image_raw
         self.wrist_image = None; 
-        self.wrist_image_subscriber = self.create_subscription(Image, '/wrist_mounted_camera/image', self.wrist_image_callback, qos_profile_sensor_data)
+        self.wrist_image_subscriber = self.create_subscription(Image, 'camera/camera/color/image_raw', self.wrist_image_callback, qos_profile_sensor_data)
         self.image_pub = self.create_publisher(Image, '/perception/annotated_image', 10)
 
 
@@ -180,7 +181,7 @@ class Phase_1(Node):
             centroid = tag["centroid"]
 
             if tag_id == self.scooper_tag_id:
-                self.apriltag_centroid = centroid   
+                self.apriltag_centroid = centroid 
 
                 if not self.scooper_identified:
                     self.get_logger().info(f"scooper AT detected at {centroid}!")
@@ -247,7 +248,7 @@ class Phase_1(Node):
 
         goal = GripperCommand.Goal()
         goal.command.position = position
-        goal.command.max_effort = 10.0
+        goal.command.max_effort = 50.0
 
         future = self.gripper_client.send_goal_async(goal)
         # rclpy.spin_until_future_complete(self, future)
@@ -306,9 +307,9 @@ class Phase_1(Node):
             base_frame,
             self.camera_frame,
             Time(),
-            timeout=Duration(seconds=3.0)
+            timeout=Duration(seconds=0.5)
         ):
-            self.get_logger().error("Transform unavailable!")
+            self.get_logger().error("transform unavailable!")
             return None
 
         #transform to robot bsae link: 
@@ -346,8 +347,8 @@ class Phase_1(Node):
 
         x, y, z, qx, qy, qz, qw = location
 
-        translation_x = -0.065
-        translation_y = 0
+        translation_x = -0.01
+        translation_y = - 0.02
 
         grasping_x = x + translation_x
         grasping_y = y + translation_y 
@@ -358,10 +359,14 @@ class Phase_1(Node):
        #take the curr location & add an offset to grab the scooper! 
 
         x, y, z, qx, qy, qz, qw = location
+        
 
-        translation_z = -0.06
+        # translation_z = -0.02
 
-        grasping_z = z + translation_z
+        # grasping_z = z + translation_z
+
+        #not a magic num, this is the tcp_offset from nodes/manipulation plus some extra to account for slop! 
+        grasping_z = 0.125
 
         return x, y, grasping_z, qx, qy, qz, qw
 
@@ -370,9 +375,6 @@ class Phase_1(Node):
         x, y, z, qx, qy, qz, qw = location
 
         yaw = 1.57
-        
-        # translation_x = 0.15 * np.cos(yaw)
-        # translation_y = 0.2 * np.sin(yaw)
 
         # temp:
         translation_x = (0.07 * np.cos(yaw)) + (0.07 * np.sin(yaw))
@@ -392,7 +394,8 @@ class Phase_1(Node):
         entering_x, entering_y, entering_z, qx, qy, qz, qw = location
 
         #move downwards into the bucket: 
-        drop_location = 0.1
+        #not a magic num, this is the tcp_offset from nodes/manipulation plus some extra to account for slop! 
+        drop_location = 0.14
 
         scoop_z = entering_z - drop_location
 
@@ -432,6 +435,35 @@ class Phase_1(Node):
 
         self.get_logger().info("phase 1 homing complete!")
 
+
+        #localize for the bin: 
+        #move to above the bucket
+
+        bucket_approach = waypoints["bucket_approach"]
+        timeout = time.time() + 5.0
+
+        if self.bucket_identified == False: 
+            if not self.arm_mover.move_to(bucket_approach, motion = "cartesian", cartesian_fallback=False):
+                    self.get_logger().error(f"could not go to bucket approach")
+                    return
+            #5 s to find the AT
+
+            #detecting tag: 
+            while time.time() < timeout: 
+                if self.apriltag_centroid is not None: 
+                    break
+                
+                time.sleep(0.1)
+
+            if self.bucket_tag_centroid is None: 
+                self.get_logger().warning("bucket apriltag not detected here!")
+            #   #write something to do here if april tag not detected? 
+                #maybe do a little jiggle around like in hw 7 
+                return
+        
+        self.get_logger().info(f"found the bucket at {self.bucket_tag_centroid}!")
+
+
         # #go to estimate location of the scooper: 
         scooper_approach = waypoints["scooper_approach"]
 
@@ -441,8 +473,6 @@ class Phase_1(Node):
 
         self.get_logger().info(f"made it to scooper")
 
-        #5 s to find the AT
-        timeout = time.time() + 5.0
 
         #if found, just break out dont have to wait the 5s
         while time.time() < timeout: 
@@ -498,7 +528,7 @@ class Phase_1(Node):
 
         self.get_logger().info(f"Scooper hold pose: {scooper_hold_pose}")
 
-        #move to centroid along z  to grasp the handle
+        #move to centroid along z to grasp the handle
         if not self.arm_mover.move_to(scooper_hold_pose, motion = "cartesian", cartesian_fallback=False):
             self.get_logger().info(f"could not make it to scoop hold location :/ ")
             return 
@@ -506,8 +536,8 @@ class Phase_1(Node):
         self.get_logger().info(f"made it to scoop hold pose!")
 
 
-        #close that scoop!  i keep it commented when running on the vm bc it sucks!
-        # self.gripper(1.0)
+        #close that scoop! i keep it commented when running on the vm bc it sucks!
+        self.gripper(1.0)
 
         #move back up 
         if not self.arm_mover.move_to(scooper_grasp_pose, motion = "cartesian", cartesian_fallback=False):
@@ -516,29 +546,37 @@ class Phase_1(Node):
 
         self.get_logger().info(f"made it back to scoop hold pose!")
 
-        #move to above the bucket
+        if not self.arm_mover.move_to(waypoints["home"]):
+            self.get_logger().error(f"could not home")
+            return
+
+        self.get_logger().info("homing complete!")
+
+# #############################################################################
+        # move to above the bucket
         if not self.arm_mover.move_to(waypoints["bucket_approach"]):
             self.get_logger().error(f"could not make it to bucket approach")
             return
         
         self.get_logger().info(f"made it to bucket approach location")
 
-        #detecting tag: 
-        while time.time() < timeout: 
-            if self.apriltag_centroid is not None: 
-                break
+#         #detecting tag: 
+#         while time.time() < timeout: 
+#             if self.apriltag_centroid is not None: 
+#                 break
             
-            time.sleep(0.1)
+#             time.sleep(0.1)
 
-        if self.bucket_tag_centroid is None: 
-            self.get_logger().warning("bucket apriltag not detected here!")
-        #   #write something to do here if april tag not detected? 
-            #maybe do a little jiggle around like in hw 7 
-            return
+#         if self.bucket_tag_centroid is None: 
+#             self.get_logger().warning("bucket apriltag not detected here!")
+#         #   #write something to do here if april tag not detected? 
+#             #maybe do a little jiggle around like in hw 7 
+#             return
 
-        self.get_logger().info(f"found the bucket at {self.bucket_tag_centroid}!")
+#         self.get_logger().info(f"found the bucket at {self.bucket_tag_centroid}!")
 
-        bucket_approach = waypoints["bucket_approach"]
+#         bucket_approach = waypoints["bucket_approach"]
+# ################################################################
 
         #CENTER 
         #convert april tag centroid to robot pose:
@@ -548,6 +586,9 @@ class Phase_1(Node):
         if bucket_center_pose is None: 
             self.get_logger().error(f"could not calculate bucket center pose")
             return
+
+        self.get_logger().info(f"end of grasping test!")
+        return 
 
         # self.get_logger().info(f"Scooper center pose: {bucket_center_pose}")
 
@@ -587,96 +628,13 @@ class Phase_1(Node):
 
         self.get_logger().info(f"poured the scoop!")
 
-
         #return the bucket
         
         if not self.arm_mover.move_to(bucket_approach, motion = "cartesian", cartesian_fallback=False):
             self.get_logger().info(f"could not put back the scoop! :/ ")
             return 
 
-        self.get_logger().info(f"returned the scoop!")
-
-
-
-
-
-
-
-
-
-        #detecting tag: 
-        while time.time() < timeout: 
-            if self.apriltag_centroid is not None: 
-                break
-            
-            time.sleep(0.1)
-
-        if self.bucket_tag_centroid is None: 
-            self.get_logger().warning("apriltag not detected here!")
-        #   #write something to do here if april tag not detected? 
-            #maybe do a little jiggle around like in hw 7 
-            return
-
-        self.get_logger().info(f"found the bucket at {self.bucket_tag_centroid}!")
-
-        bucket_approach = waypoints["bucket_approach"]
-
-        #CENTER 
-        #convert april tag centroid to robot pose:
-        bucket_center_pose = self.convert_to_pose(self.bucket_tag_centroid, bucket_approach)
-        self.get_logger().info(f"bucket approach pose: {bucket_center_pose}")
-
-        if bucket_center_pose is None: 
-            self.get_logger().error(f"could not calculate bucket center pose")
-            return
-
-        # self.get_logger().info(f"Scooper center pose: {bucket_center_pose}")
-
-        bucket_center_pose = self.enter_bucket(bucket_center_pose)
-
-        #move along x,y, keep z up to center along the scooper
-        if not self.arm_mover.move_to(bucket_center_pose, motion = "cartesian", cartesian_fallback=False):
-            self.get_logger().info(f"could not make it to bucket enter location :/ ")
-            return 
-
-        self.get_logger().info(f"made it to bucket center pose!")
-
-        #call function to scoop the bucket: 
-
-        if not self.scoop(bucket_center_pose):
-            self.get_logger().info(f"not able to scoop!!")
-            return
-
-        self.get_logger().info(f"scooped the bucket!!")
-
-        #move to sorting area
-        screw_sorting_pose = waypoints["sorting_screw"]
-
-        if not self.arm_mover.move_to(screw_sorting_pose, motion = "cartesian", cartesian_fallback=False):
-            self.get_logger().info(f"could not make it to the sorting location :/ ")
-            return 
-
-        self.get_logger().info(f"made it to sorting zone!")
-
-        #turn the bucket
-
-        turning_pose = waypoints["pouring_screw"]
-
-        if not self.arm_mover.move_to(turning_pose, motion = "cartesian", cartesian_fallback=False):
-            self.get_logger().info(f"could not pour the scoop :/ ")
-            return 
-
-        self.get_logger().info(f"poured the scoop!")
-
-
-        #return the bucket
-        
-        if not self.arm_mover.move_to(bucket_approach, motion = "cartesian", cartesian_fallback=False):
-            self.get_logger().info(f"could not put back the scoop! :/ ")
-            return 
-
-        self.get_logger().info(f"returned the scoop!")
-           
+        self.get_logger().info(f"returned the scoop!")           
 
 
 def main(args=None):
