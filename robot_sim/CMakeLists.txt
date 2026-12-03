@@ -46,12 +46,12 @@ install(
   RENAME grasp_executor
 )
 
-# Perception
-install(
-  PROGRAMS nodes/perception/detection.py
-  DESTINATION lib/${PROJECT_NAME}
-  RENAME detection
-)
+# # Perception
+# install(
+#   PROGRAMS nodes/perception/detection.py
+#   DESTINATION lib/${PROJECT_NAME}
+#   RENAME detection
+# )
 
 # install(
 #   PROGRAMS nodes/perception/cloud_manager.py

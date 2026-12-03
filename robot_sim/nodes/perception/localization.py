@@ -11,6 +11,7 @@ from rclpy.time import Time
 from rclpy.duration import Duration
 
 from tf2_ros import Buffer, TransformListener, TransformException
+from helpers.robot_motion import ArmMover, wait_for
 
 from geometry_msgs.msg import PoseStamped
 
@@ -34,13 +35,19 @@ class LocalizationNode(Node):
 
         self.base_frame = 'base_link'
 
-        self.arm_client_group = ReentrantCallbackGroup()
 
-        self.arm_pose_client = self.create_client(
-            SendPose,
-            '/send_pose',
-            callback_group=self.arm_client_group
-        )
+        self.motion_client_group = ReentrantCallbackGroup()
+
+        self.arm_mover = ArmMover(
+                    self,
+                    group="arm",
+                    ee_link="end_effector_link",
+                    base_frame="base_link",
+                    speed=1.0,
+                    motion="cartesian",
+                    cartesian_fallback=False,
+                    callback_group=self.motion_client_group
+                )
 
         # --------------------------------------------------
         # Configuration
@@ -447,57 +454,75 @@ class LocalizationNode(Node):
             List[PoseStamped]
         """
 
-        observation_poses = [(0.35, 0.2, 0.4, 1.0, 0.0, 0.0, 0.0),
-                             (0.35, -0.2, 0.4, 1.0, 0.0, 0.0, 0.0)]
-        poses = []
+        observation_poses = [[0.35, 0.2, 0.4, 1.0, 0.0, 0.0, 0.0],
+                             [0.35, -0.2, 0.4, 1.0, 0.0, 0.0, 0.0]]
+        # poses = []
 
-        for x, y, z, qx, qy, qz, qw in observation_poses:
+        # for x, y, z, qx, qy, qz, qw in observation_poses:
 
-            pose = PoseStamped()
-            pose.header.frame_id = self.base_frame
-            pose.header.stamp = self.get_clock().now().to_msg()
+        #     pose = PoseStamped()
+        #     pose.header.frame_id = self.base_frame
+        #     pose.header.stamp = self.get_clock().now().to_msg()
 
-            pose.pose.position.x = x
-            pose.pose.position.y = y
-            pose.pose.position.z = z
+        #     pose.pose.position.x = x
+        #     pose.pose.position.y = y
+        #     pose.pose.position.z = z
 
-            pose.pose.orientation.x = qx
-            pose.pose.orientation.y = qy
-            pose.pose.orientation.z = qz
-            pose.pose.orientation.w = qw
+        #     pose.pose.orientation.x = qx
+        #     pose.pose.orientation.y = qy
+        #     pose.pose.orientation.z = qz
+        #     pose.pose.orientation.w = qw
 
-            poses.append(pose)
-
-
-        return poses
+        #     poses.append(pose)
 
 
-    async def move_to_observation_pose(self, pose: PoseStamped):
+        return observation_poses
 
-        if pose.header.frame_id != self.base_frame:
-            return False
 
-        if not self.arm_pose_client.wait_for_service(timeout_sec=5.0):
-            return False
 
-        request = SendPose.Request()
-        request.pose = pose.pose
+    # async def move_to_observation_pose(self, pose: PoseStamped):
 
-        self.get_logger().info('Calling /send_pose...')
+    #     if pose.header.frame_id != self.base_frame:
+    #         return False
+
+    #     if not self.arm_pose_client.wait_for_service(timeout_sec=5.0):
+    #         return False
+
+    #     request = SendPose.Request()
+    #     request.pose = pose.pose
+
+    #     self.get_logger().info('Calling /send_pose...')
+
+    #     try:
+            
+    #         future = self.arm_pose_client.call_async(request)
+
+    #         response = await future
+
+    #         if response.success:
+    #             self.get_logger().info('Observation pose reached.')
+    #             return True
+
+    #         return False
+
+    #     except Exception as e:
+    #         self.get_logger().error(f'/send_pose failed: {e}')
+    #         return False
+    async def move_to_observation_pose(self, pose):
 
         try:
-            future = self.arm_pose_client.call_async(request)
+            success = self.arm_mover.move_to(
+                pose,
+                motion="rrtconnect",
+                cartesian_fallback=True
+            )
 
-            response = await future
-
-            if response.success:
-                self.get_logger().info('Observation pose reached.')
-                return True
-
-            return False
+            return bool(success)
 
         except Exception as e:
-            self.get_logger().error(f'/send_pose failed: {e}')
+            self.get_logger().error(
+                f'Observation pose movement failed: {e}'
+            )
             return False
 
 def main(args=None):

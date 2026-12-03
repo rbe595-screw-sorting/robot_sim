@@ -35,7 +35,6 @@ waypoints = {
     "phase2_home" : (0.3, 0.06, 0.4, 1.0, 0.0, 0.0, 0.0),
     "phase2_floor" : (0.3, 0.06, 0.1142, 1.0, 0.0, 0.0, 0.0),
     "phase2_alt_home" : (0.3, -0.1, 0.4, 1.0, 0.0, 0.0, 0.0),
-    "intermediate" : (0.3, 0.15, 0.4, 1.0, 0.0, 0.0, 0.0)
     # "bin_location_guess" : (-0.2, -0.3, 0.3, 1.0, 0.0, 0.0, 0.0)
 }
 
@@ -51,7 +50,6 @@ waypoint_motion = {
     "phase2_home": "rrtconnect",
     "phase2_floor": "rrtconnect",
     "screwattempt" : "rrtconnect",
-    "intermediate" : "cartesian"
     # "bin_location_guess": "rrtconnect"
 
 }
@@ -74,7 +72,7 @@ class Phase_2(Node):
             group="arm",
             ee_link="end_effector_link",
             base_frame="base_link",
-            speed=0.5,
+            speed = 1.0,
             motion="cartesian",
             cartesian_fallback=False,
             callback_group=self.motion_client_group
@@ -369,20 +367,26 @@ class Phase_2(Node):
             if self.grasp_attempts < self.max_grasp_attempts:
 
                 self.get_logger().info(
-                    'Returning to screw selection for another attempt'
+                    'Returning to home before retrying'
                 )
+
+                # Return to a known observation position
+                if not self.move("phase2_alt_home"):
+                    self.get_logger().error(
+                        "Failed to return to home after grasp failure"
+                    )
+                    self.state = "ERROR"
+                    return
 
                 self.state = "PHASE2_SELECT"
 
             else:
-
                 self.get_logger().error(
                     'Maximum grasp attempts exceeded'
                 )
-
                 self.state = "ERROR"
-        
-    def move(self, target):
+                
+    def move(self, target, motionPlanner='cartesian'):
 
         # Case 1: Named waypoint from dictionary
         if isinstance(target, str):
@@ -407,7 +411,7 @@ class Phase_2(Node):
                 return False
 
             pose = tuple(target)
-            motion = "rrtconnect"
+            motion = motionPlanner
             label = "custom pose"
 
         self.get_logger().info(f"Moving to {label}: {pose}")
@@ -542,7 +546,7 @@ class Phase_2(Node):
 
         elif self.state == "DEPOSIT":
 
-            if not self.move('intermediate'):
+            if not self.move('phase2_alt_home', motionPlanner='rrtconnect'):
                     self.state = "ERROR"
                     return
 

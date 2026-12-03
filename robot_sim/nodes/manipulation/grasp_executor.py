@@ -43,7 +43,7 @@ class GraspExecutor(Node):
                     group="arm",
                     ee_link="end_effector_link",
                     base_frame="base_link",
-                    speed=0.5,
+                    speed=1.0,
                     motion="cartesian",
                     cartesian_fallback=False,
                     callback_group=self.motion_client_group
@@ -64,19 +64,19 @@ class GraspExecutor(Node):
         self.declare_parameter('seed_max_age', 0.5)                # s, max age of the screw_<id> TF
 
         # staged approach: fingertip z (base frame, m) at which each estimate is taken
-        self.declare_parameter('stage_heights', [0.35, 0.15, 0.1])
+        self.declare_parameter('stage_heights', [0.15, 0.09])
         self.declare_parameter('skip_first_stage_move', True)      # arm is already at the high view pose
-        self.declare_parameter('settle_time', 2.0)                 # s to wait after each move
-        self.declare_parameter('num_samples', 10)
-        self.declare_parameter('max_position_spread', 0.003)       # m, std dev of samples
+        self.declare_parameter('settle_time', 0.3)                 # s to wait after each move
+        self.declare_parameter('num_samples', 5)
+        self.declare_parameter('max_position_spread', 0.004)       # m, std dev of samples
         self.declare_parameter('stage_timeout', 3.0)              # s per estimate
-        self.declare_parameter('reacquire_radius', 0.05)           # m, only follow screws this close to last estimate
+        self.declare_parameter('reacquire_radius', 0.03)           # m, only follow screws this close to last estimate
 
         # grasp
         self.declare_parameter('grasp_z', 0.00)                     # fingertip z at grasp (base frame)
         self.declare_parameter('lift_height', 0.30)                # m above grasp_z after closing
         # self.declare_parameter('tcp_offset', 0.1147)  
-        self.declare_parameter('tcp_offset', 0.110)                # tool0 -> fingertips (m)
+        self.declare_parameter('tcp_offset', 0.115)                # tool0 -> fingertips (m)
         self.declare_parameter('min_z', -0.110)                    # abort if fingertips would go below
         self.declare_parameter('finger_close_axis', 'y')           # tool axis fingers close along: x | y
         self.declare_parameter('yaw_offset_deg', 0.0)
@@ -423,7 +423,7 @@ class GraspExecutor(Node):
     def move(self, target):
         success = self.arm_mover.move_to(
             target,
-            motion= "rrtconnect",
+            motion= "cartesian",
             cartesian_fallback=True
         )
         if not success:

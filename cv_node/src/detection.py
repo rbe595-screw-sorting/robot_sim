@@ -101,8 +101,8 @@ class Detection(Node):
 
         # self.declare_parameter('move_trans', 0.002)   # m between consecutive frames => "moving"
         # self.declare_parameter('move_rot', 0.003)     # rad between consecutive frames => "moving"
-        self.declare_parameter('move_trans', 0.1)   # m between consecutive frames => "moving"
-        self.declare_parameter('move_rot', 0.1)     # rad between consecutive frames => "moving"
+        self.declare_parameter('move_trans', 1.1)   # m between consecutive frames => "moving"
+        self.declare_parameter('move_rot', 1.1)     # rad between consecutive frames => "moving"
         p = lambda n: self.get_parameter(n).value
         self.detector = p('detector')
         self.world_frame = p('world_frame')
