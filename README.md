@@ -26,7 +26,7 @@ pkill -9 -f "gz sim"; pkill -9 ruby; pkill -f parameter_bridge; sleep 3
 ### From Phase 2 README
 terminal 1: ros2 launch kinova_gen3_lite_moveit_config robot.launch.py robot_ip:=192.168.1.10
 
-terminal 2: ros2 run tf2_ros static_transform_publisher --x -0.05996 --y 0.01561 --z 0.04815 --qx -0.003040 --qy -0.703660 --qz -0.015836 --qw 0.710354 --frame-id end_effector_link --child-frame-id camera_link
+terminal 2: ros2 run tf2_ros static_transform_publisher --x 0.006045 --y -0.01195 --z 0.05567 --qx 0.709124 --qy -0.004837 --qz 0.705032 --qw 0.007046 --frame-id end_effector_link --child-frame-id camera_link
 
 terminal 3:     ros2 launch realsense2_camera rs_launch.py   align_depth.enable:=true   decimation_filter.enable:=true   spatial_filter.enable:=true   temporal_filter.enable:=true   hole_filling_filter.enable:=true pointcloud.enable:=true
 
