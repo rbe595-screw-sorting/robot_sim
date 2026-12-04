@@ -38,6 +38,27 @@
           <emissive>0 0 0 1</emissive>
         </material>
       </visual>
+      <visual name="texture_test">
+        <pose>-0.14 0.065 0.05 1.5708 -1.5708 0</pose>
+
+        <geometry>
+          <box>
+            <size>0.045 0.045 0.001</size>
+          </box>
+        </geometry>
+
+        <material>
+          <ambient>1 1 1 1</ambient>
+          <diffuse>1 1 1 1</diffuse>
+          <pbr>
+            <metal>
+              <albedo_map>model://rbe595_bucket/materials/textures/16h5_id16.png</albedo_map>
+              <metalness>0</metalness>
+              <roughness>1</roughness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
     </link>
   </model>
 </sdf>
