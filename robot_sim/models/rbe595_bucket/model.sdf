@@ -39,7 +39,7 @@
         </material>
       </visual>
       <visual name="texture_test">
-        <pose>-0.14 0.065 0.05 1.5708 -1.5708 0</pose>
+        <pose>-0.14 0.065 0.05 1.5708 0 0</pose>
 
         <geometry>
           <box>
