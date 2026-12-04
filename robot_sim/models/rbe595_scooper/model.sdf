@@ -2,8 +2,8 @@
   <model name='rbe595_scooper'>
     <link name='root'>
       <inertial>
-        <pose>0.0328069 0.022332100000000001 0.014775399999999999 0 0 0</pose>
-        <mass>5.0460900000000003e-05</mass>
+        <pose>0.0 0.0 0.0 0 0 0</pose>
+        <mass>0.15</mass>
         <inertia>
           <ixx>2.3316100000000001e-08</ixx>
           <ixy>-5.7985699999999998e-09</ixy>
@@ -13,21 +13,8 @@
           <izz>5.5618299999999998e-08</izz>
         </inertia>
       </inertial>
-      <visual name='root_visual'>
-        <pose>0.035346900000000001 0.0079115499999999998 0.014775399999999999 0 0 0</pose>
-        <geometry>
-          <mesh>
-            <scale>1 1 1</scale>
-            <uri>model://rbe595_scooper/meshes/Part_3.stl</uri>
-          </mesh>
-        </geometry>
-        <material>
-          <diffuse>0.995097518 1 1 1</diffuse>
-          <ambient>0.995097518 1 1 1</ambient>
-        </material>
-      </visual>
       <visual name='root_visual_1'>
-        <pose>0.035346900000000001 0.0079115499999999998 0.014775399999999999 0 0 0</pose>
+        <pose>0.0 0.0 0.0 0 0 0</pose>
         <geometry>
           <mesh>
             <scale>1 1 1</scale>
@@ -39,39 +26,43 @@
           <ambient>0 0 0 1</ambient>
         </material>
       </visual>
-      <visual name='root_visual_2'>
-        <pose>0.035346900000000001 0.0079115499999999998 0.014775399999999999 0 0 0</pose>
-        <geometry>
-          <mesh>
-            <scale>1 1 1</scale>
-            <uri>model://rbe595_scooper/meshes/Part_2.stl</uri>
-          </mesh>
-        </geometry>
-        <material>
-          <diffuse>0.995097518 1 1 1</diffuse>
-          <ambient>0.995097518 1 1 1</ambient>
-        </material>
-      </visual>
-      <visual name='root_visual_3'>
-        <pose>0.035346900000000001 0.0079115499999999998 0.014775399999999999 0 0 0</pose>
-        <geometry>
-          <mesh>
-            <scale>1 1 1</scale>
-            <uri>model://rbe595_scooper/meshes/Part_1.stl</uri>
-          </mesh>
-        </geometry>
-        <material>
-          <diffuse>0.995097518 1 1 1</diffuse>
-          <ambient>0.995097518 1 1 1</ambient>
-        </material>
-      </visual>
-      <collision name='scooper_collision'>
+      <collision name="root_collision">
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>model://rbe595_scooper/meshes/Part_4.stl</uri>
+            </mesh>
+          </geometry>
+          <surface>
+          <friction>
+            <ode>
+              <mu>0.8</mu>
+              <mu2>0.8</mu2>
+            </ode>
+          </friction>
+        </surface>
+      </collision>
+      <visual name="texture_test">
+        <pose>-0.03 0.005 0.0 1.5708 0.0 0</pose>
+
         <geometry>
           <box>
-            <size>0.2 0.2 0.05</size>
+            <size>0.038 0.038 0.001</size>
           </box>
         </geometry>
-      </collision>
+
+        <material>
+          <ambient>1 1 1 1</ambient>
+          <diffuse>1 1 1 1</diffuse>
+          <pbr>
+            <metal>
+              <albedo_map>model://rbe595_scooper/materials/textures/16h5_id16.png</albedo_map>
+              <metalness>0</metalness>
+              <roughness>1</roughness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
     </link>
   </model>
 </sdf>

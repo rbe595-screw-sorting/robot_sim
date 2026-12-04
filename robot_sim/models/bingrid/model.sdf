@@ -45,7 +45,7 @@
           <diffuse>1 1 1 1</diffuse>
           <pbr>
             <metal>
-              <albedo_map>model://bingrid/materials/textures/16h5.png</albedo_map>
+              <albedo_map>model://bingrid/materials/textures/16h5_id4.png</albedo_map>
               <metalness>0</metalness>
               <roughness>1</roughness>
             </metal>
