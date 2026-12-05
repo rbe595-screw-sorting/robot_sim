@@ -76,7 +76,8 @@ waypoints = {
     
     "bucket_approach" : (0.13, -0.1, 0.3, 0.0, 1.0, 0, 0),
 
-    "sorting_screw" : (0.3, -0.4, 0.2, 1.0, 0.0, 0.0, 0.0),
+    #should be teh quat for -45 in y: 
+    "sorting_screw" : (0.4, 0.0, 0.1, 1.0, -0.382683, 0.0, 0.923880),
 
     "pouring_screw" : (0.3, -0.4, 0.2,  0.7071, 0.7071, 0.0, 0.0),
 
@@ -119,7 +120,7 @@ class Phase_1(Node):
         #simulated values from ros2 topic echo
         self.camera_focal_length_x = 355.3948
         self.camera_focal_length_y = 355.3948
-        self.camera_depth = 0.3
+        self.camera_depth = 0.25
 
         self.image_center_x = None
         self.image_center_y = None
@@ -168,7 +169,9 @@ class Phase_1(Node):
         #self.latest_grasp_pose = None
         self.wrist_image_subscriber = self.create_subscription(PoseStamped, '/grasp_pose', self.grasp_pose_callback, qos_profile_sensor_data)
 
-        self.testing_grasp = False
+        self.scooper_x, self.scooper_y, self.scooper_z, self.scooper_qx, self.scooper_qy, self.scooper_qz, self.scooper_qw = 0, 0, 0, 0, 0, 0, 0
+
+        self.testing_grasp = True
 
         self.get_logger().info("phase 1 control initialized!")
 
@@ -410,20 +413,21 @@ class Phase_1(Node):
 
         x, y, z, qx, qy, qz, qw = location
 
-        translation_x = -0.02
+        translation_x = 0.01
         translation_y = -0.02
 
-        grasping_x = x + translation_x
-        grasping_y = y + translation_y 
+        self.scooper_x = x + translation_x
+        self.scooper_y = y + translation_y 
 
         #rotating bc of cam: 
         curr_rot = Rotation.from_quat([qx, qy, qz, qw])
         wrist_rot = Rotation.from_euler('z', 180, degrees=True)
 
         new_rot = wrist_rot * curr_rot  
-        grasping_qx, grasping_qy, grasping_qz, grasping_qw = new_rot.as_quat()
+        self.scooper_qx, self.scooper_qy, self.scooper_qz, self.scooper_qw = new_rot.as_quat()
 
-        return grasping_x, grasping_y, z, grasping_qx, grasping_qy, grasping_qz, grasping_qw
+
+        return self.scooper_x, self.scooper_y, z, self.scooper_qx, self.scooper_qy, self.scooper_qz, self.scooper_qw
 
     def hold_scooper(self, location):
        #take the curr location & add an offset to grab the scooper! 
@@ -436,9 +440,9 @@ class Phase_1(Node):
         # grasping_z = z + translation_z
 
         #not a magic num, this is the tcp_offset from nodes/manipulation plus some extra to account for slop! 
-        grasping_z = 0.13
+        self.scooper_z = 0.125
 
-        return x, y, grasping_z, qx, qy, qz, qw
+        return x, y, self.scooper_z, qx, qy, qz, qw
 
     def enter_bucket(self, location):
         #take teh curr location & add an offset to get into the bucket! 
@@ -473,23 +477,37 @@ class Phase_1(Node):
         #not a magic num, this is the tcp_offset from nodes/manipulation plus some extra to account for slop! 
         drop_location = 0.12
 
-        scoop_z = 0.14
+        scoop_z = 0.128
 
         entering_pose = entering_x, entering_y, scoop_z, qx, qy, qz, qw
 
         self.arm_mover.move_to(entering_pose, motion = "rrtconnect", cartesian_fallback=False)
 
         #move translationally through the bucket: 
-        x_translational = 0.9
+        
+        x_translational = 0.09
 
         scoop_x = entering_x + x_translational
 
         scoop_pose = scoop_x, entering_y, scoop_z, qx, qy, qz, qw
 
+        self.gripper(1.0)
+
         self.arm_mover.move_to(scoop_pose, motion = "rrtconnect", cartesian_fallback=False)
 
+        self.gripper(1.0)
         #move up 
-        move_up_pose = scoop_x, entering_y, entering_z, qx, qy, qz, 1
+
+        curr_rot = Rotation.from_quat([qx, qy, qz, qw])
+
+        #want approx 45 deg tilt: 
+        tilt_rot = Rotation.from_euler('y', -45, degrees=True)
+
+        new_rot = curr_rot * tilt_rot
+
+        self.new_qx, self.new_qy, self.new_qz, self.new_qw = new_rot.as_quat()
+
+        move_up_pose = scoop_x, entering_y, entering_z, self.new_qx, self.new_qy, self.new_qz, self.new_qw
 
         self.arm_mover.move_to(move_up_pose, motion = "rrtconnect", cartesian_fallback=False)
         
@@ -533,6 +551,7 @@ class Phase_1(Node):
 
 
             #if found, just break out dont have to wait the 5s
+            timeout = time.time() + 5.0
             while time.time() < timeout: 
                 if self.apriltag_centroid is not None: 
                     break
@@ -623,6 +642,7 @@ class Phase_1(Node):
         #5 s to find the AT
 
             #detecting tag: 
+        timeout = time.time() + 5.0
         while time.time() < timeout: 
             if self.bucket_tag_centroid is not None: 
                 break
@@ -676,7 +696,6 @@ class Phase_1(Node):
 
         self.get_logger().info(f"scooped the bucket!!")
 
-        return
 
         #move to sorting area
         screw_sorting_pose = waypoints["sorting_screw"]
@@ -687,23 +706,28 @@ class Phase_1(Node):
 
         self.get_logger().info(f"made it to sorting zone!")
 
-        #turn the bucket
-
-        turning_pose = waypoints["pouring_screw"]
-
-        if not self.arm_mover.move_to(turning_pose, motion = "cartesian", cartesian_fallback=False):
-            self.get_logger().info(f"could not pour the scoop :/ ")
+        if not self.arm_mover.move_to(home_pose, motion = "cartesian", cartesian_fallback=False):
+            self.get_logger().info(f"could not put back the scoop! :/ ")
             return 
+    
+        #return the scooper
 
-        self.get_logger().info(f"poured the scoop!")
+        returning_pose = (self.scooper_x, self.scooper_y, self.scooper_z, self.scooper_qx, self.scooper_qy, self.scooper_qz, self.scooper_qw)
 
-        #return the bucket
         
-        if not self.arm_mover.move_to(bucket_approach, motion = "cartesian", cartesian_fallback=False):
+        if not self.arm_mover.move_to(returning_pose, motion = "cartesian", cartesian_fallback=False):
             self.get_logger().info(f"could not put back the scoop! :/ ")
             return 
 
-        self.get_logger().info(f"returned the scoop!")           
+        self.gripper(0.0)
+
+        self.get_logger().info(f"returned the scoop!")     
+
+        if not self.arm_mover.move_to(home_pose, motion = "cartesian", cartesian_fallback=False):
+            self.get_logger().info(f"could not put back the scoop! :/ ")
+            return       
+
+        self.get_logger().info(f"ready for phase 2!")
 
 
 def main(args=None):
