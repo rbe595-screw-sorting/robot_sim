@@ -79,7 +79,7 @@ class Detection(Node):
  
         # YOLO
         self.declare_parameter('model_path', str(model_path))
-        self.declare_parameter('confidence', 0.5)
+        self.declare_parameter('confidence', 0.4)
         self.declare_parameter('inference_dev', 'amd')       # amd | nvidia | cpu
  
         # 3D position

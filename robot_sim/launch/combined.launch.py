@@ -17,8 +17,8 @@ def generate_launch_description():
         # State machine
         Node(
             package='robot_sim',
-            executable='phase_1',
-            name='phase_1',
+            executable='combined',
+            name='combined',
             output='screen',
             parameters=[config_file]
         ),

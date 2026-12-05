@@ -27,13 +27,19 @@ static_transforms:
   bucket_approach:
     parent: bucket
     child: bucket_approach
-    translation: [0.0, 0.0, 0.0]
+    translation: [-0.07, 0.155, 0.0]
     rotation: [0.0, 0.0, 0.0]
+  bucket_end:
+    parent: bucket
+    child: bucket_end
+    translation: [-0.07, 0.23, 0.0]
+    rotation: [0.0, 0.0, 0.0]
+    
 
   scoop_grasp:
     parent: scoop
     child: scoop_grasp
-    translation: [0.0, 0.0, 0.5]
+    translation: [0.01, 0.0, 0.0]
     rotation: [0.0, 0.0, 0.0]
 
 grids:
@@ -49,14 +55,13 @@ grids:
 
     origin:
       # x: -0.157
-      x: -0.021
+      x: -0.0215
       # x: 0.021
       # y: 0.04485
       # y: 0.008
-      y: -0.192
+      y: -0.193
       z: 0.05
 
-    # rotation: [0.0, 0.0, -1.5708]
     rotation: [0.0, 0.0, 0.0]
 
     frame_prefix: container  

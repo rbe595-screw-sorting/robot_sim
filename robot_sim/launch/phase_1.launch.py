@@ -1,33 +1,72 @@
 from launch import LaunchDescription
 from launch_ros.actions import Node
-from moveit_configs_utils import MoveItConfigsBuilder
+import os
+from ament_index_python.packages import get_package_share_directory
 
 
 def generate_launch_description():
-    moveit_config = MoveItConfigsBuilder(
-        "gen3_lite_gen3_lite_2f",
-        package_name="kinova_gen3_lite_moveit_config"
-    ).to_moveit_configs()
-
-    move_group_node = Node(
-        package="moveit_ros_move_group",
-        executable="move_group",
-        output="screen",
-        parameters=[
-            moveit_config.to_dict(),
-            {
-                "use_sim_time": True,
-                "publish_robot_description_semantic": True,
-                "allow_trajectory_execution": True,
-                "publish_planning_scene": True,
-                "publish_geometry_updates": True,
-                "publish_state_updates": True,
-                "publish_transforms_updates": True,
-                "ompl.fix_start_state": True,
-            },
-        ],
+    pkg_path = get_package_share_directory('robot_sim')
+    config_file = os.path.join(
+        pkg_path,
+        'config',
+        'phase_2.yaml'
     )
-
+    
     return LaunchDescription([
-        move_group_node,
+
+        # State machine
+        Node(
+            package='robot_sim',
+            executable='phase_1',
+            name='phase_1',
+            output='screen',
+            parameters=[config_file]
+        ),
+
+        # Perception
+        # Node(
+        #     package='robot_sim',
+        #     executable='detection',
+        #     name='detection',
+        #     output='screen',
+        #     parameters=[config_file]
+        # ),
+        Node(
+            package='robot_sim',
+            executable='aruco_detection',
+            name='aruco_detection',
+            output='screen',
+            parameters=[config_file]
+        ),
+        Node(
+            package='robot_sim',
+            executable='localization',
+            name='localization',
+            output='screen',
+            parameters=[config_file]
+        ),
+        Node(
+            package='robot_sim',
+            executable='static_transforms',
+            name='static_transforms',
+            output='screen',
+            parameters=[config_file]
+        ),
+
+        # Robot motion
+        Node(
+            package='robot_sim',
+            executable='arm_services_node',
+            name='arm_services_node',
+            output='screen',
+            parameters=[config_file]
+        ),
+        Node(
+            package='robot_sim',
+            executable='grasp_executor',
+            name='grasp_executor',
+            output='screen',
+            parameters=[config_file]
+        ),
+
     ])

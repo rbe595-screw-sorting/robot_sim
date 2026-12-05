@@ -97,6 +97,12 @@ install(
   RENAME phase_1
 )
 
+install(
+  PROGRAMS nodes/state_machine/combined.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME combined
+)
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights

@@ -76,6 +76,7 @@ class LocalizationNode(Node):
 
             'bucket': [
                 'bucket_approach',
+                'bucket_end',
             ],
 
             'scoop': [
@@ -454,7 +455,8 @@ class LocalizationNode(Node):
             List[PoseStamped]
         """
 
-        observation_poses = [[0.35, 0.2, 0.4, 1.0, 0.0, 0.0, 0.0],
+        observation_poses = [[0.35, 0.0, 0.5, 1.0, 0.0, 0.0, 0.0],
+                             [0.35, 0.2, 0.4, 1.0, 0.0, 0.0, 0.0],
                              [0.35, -0.2, 0.4, 1.0, 0.0, 0.0, 0.0]]
         # poses = []
 

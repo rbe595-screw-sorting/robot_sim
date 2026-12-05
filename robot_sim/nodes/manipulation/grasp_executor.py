@@ -56,7 +56,7 @@ class GraspExecutor(Node):
             '/gen3_lite_2f_gripper_controller/gripper_cmd',
             callback_group=self.motion_client_group
         )
-        self.declare_parameter('screw_wait_timeout', 5.0)   # s to wait for a screw when id == -1
+        self.declare_parameter('screw_wait_timeout', 1.0)   # s to wait for a screw when id == -1
         self.declare_parameter('ee_frame', 'tool_frame')
         self.declare_parameter('observations_topic', '/screw_observations')
         self.declare_parameter('base_frame', 'base_link')          # must match detector world_frame
@@ -89,6 +89,11 @@ class GraspExecutor(Node):
         self.declare_parameter('pose_timeout', 180.0)
 
 
+        self.declare_parameter('workspace_x_min', 0.20)
+        self.declare_parameter('workspace_x_max', 0.40)
+
+        self.declare_parameter('workspace_y_min', -0.16)
+        self.declare_parameter('workspace_y_max', 0.10)
         # xy correction added to every commanded fingertip position (m, positive = move that way).
         # grasp_offset_*: fixed in the BASE frame.  tool_offset_*: fixed in the TOOL frame (rotates with the gripper).
         self.declare_parameter('grasp_offset_x', 0.0)
@@ -281,22 +286,47 @@ class GraspExecutor(Node):
 
     #Perception
     def available_screws(self):
-        """[(id, x, y), ...] for screw_<id> TFs that are currently fresh."""
+        """[(id, x, y), ...] for fresh screw TFs inside the allowed workspace."""
+
         prefix = f"{self.p('screw_frame_prefix')}_"
         base = self.p('base_frame')
+
+        x_min = float(self.p('workspace_x_min'))
+        x_max = float(self.p('workspace_x_max'))
+        y_min = float(self.p('workspace_y_min'))
+        y_max = float(self.p('workspace_y_max'))
+
         names = re.findall(r'Frame (\S+) exists', self.tf_buffer.all_frames_as_string())
+
         screws = []
+
         for n in names:
             if not (n.startswith(prefix) and n[len(prefix):].isdigit()):
                 continue
+
             try:
                 tf = self.tf_buffer.lookup_transform(base, n, Time())
             except TransformException:
                 continue
-            age = (self.get_clock().now() - Time.from_msg(tf.header.stamp)).nanoseconds * 1e-9
-            if age <= float(self.p('seed_max_age')):
-                t = tf.transform.translation
-                screws.append((int(n[len(prefix):]), t.x, t.y))
+
+            age = (
+                self.get_clock().now() - Time.from_msg(tf.header.stamp)
+            ).nanoseconds * 1e-9
+
+            if age > float(self.p('seed_max_age')):
+                continue
+
+            t = tf.transform.translation
+
+            # Workspace bounds check
+            if not (x_min <= t.x <= x_max):
+                continue
+
+            if not (y_min <= t.y <= y_max):
+                continue
+
+            screws.append((int(n[len(prefix):]), t.x, t.y))
+
         return screws
 
     def available_screw_ids(self):
@@ -342,9 +372,22 @@ class GraspExecutor(Node):
         t, q = tf.transform.translation, tf.transform.rotation
         quat = [q.x, q.y, q.z, q.w]
 
+        x = t.x
+        y = t.y
+
+        if not (
+            float(self.p('workspace_x_min')) <= x <= float(self.p('workspace_x_max'))
+            and
+            float(self.p('workspace_y_min')) <= y <= float(self.p('workspace_y_max'))
+        ):
+            return None, (
+                f"Screw {screw_id} is outside the allowed workspace: "
+                f"x={x:.3f}, y={y:.3f}"
+            )
+
         yaw = R.from_quat(quat).as_euler('zyx')[0]
 
-        return (t.x, t.y, yaw), None
+        return (x, y, yaw), None
 
     def observations_callback(self, msg):
         """Collect the observation nearest the gate centre (while an estimate is running)."""
