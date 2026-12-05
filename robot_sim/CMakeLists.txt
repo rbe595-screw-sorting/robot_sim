@@ -91,6 +91,12 @@ install(
   RENAME phase_2
 )
 
+install(
+  PROGRAMS nodes/state_machine/phase_1.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME phase_1
+)
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights

@@ -74,9 +74,9 @@ class LocalizationNode(Node):
 
         self.feature_frames = {
 
-            # 'bucket': [
-            #     'bucket_center',
-            # ],
+            'bucket': [
+                'bucket_approach',
+            ],
 
             'scoop': [
                 'scoop_grasp',
@@ -479,35 +479,6 @@ class LocalizationNode(Node):
         return observation_poses
 
 
-
-    # async def move_to_observation_pose(self, pose: PoseStamped):
-
-    #     if pose.header.frame_id != self.base_frame:
-    #         return False
-
-    #     if not self.arm_pose_client.wait_for_service(timeout_sec=5.0):
-    #         return False
-
-    #     request = SendPose.Request()
-    #     request.pose = pose.pose
-
-    #     self.get_logger().info('Calling /send_pose...')
-
-    #     try:
-            
-    #         future = self.arm_pose_client.call_async(request)
-
-    #         response = await future
-
-    #         if response.success:
-    #             self.get_logger().info('Observation pose reached.')
-    #             return True
-
-    #         return False
-
-    #     except Exception as e:
-    #         self.get_logger().error(f'/send_pose failed: {e}')
-    #         return False
     async def move_to_observation_pose(self, pose):
 
         try:

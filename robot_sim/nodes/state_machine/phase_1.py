@@ -126,32 +126,37 @@ class Phase_2(Node):
 
         self.create_timer(0.1, self.control_loop)
 
+        self.scoop_iterations = 0
+        self.max_scoop_iterations = 5
+        self.scoop_height = 0.3
+        self.localization_return_state = "PHASE1"
+
     #Localization
-    def start_localization(self, target_ids):
-        if self.state != "UNLOCALIZED":
+    def start_localization(self, target_ids, return_state="PHASE1"):
+
+        if self.localization_in_progress:
             return
 
+        self.localization_return_state = return_state
         self.state = "LOCALIZING"
+
         if not self.localization_client.wait_for_server(timeout_sec=5.0):
             self.get_logger().error("Localization action server unavailable")
+            self.state = "ERROR"
             return
+
         self.localization_in_progress = True
+
         goal = Relocalize.Goal()
         goal.mode = Relocalize.Goal.SELECTIVE
         goal.target_ids = target_ids
-
-        self.get_logger().info(
-            f"Starting localization for: {target_ids}"
-        )
 
         future = self.localization_client.send_goal_async(
             goal,
             feedback_callback=self.localization_feedback_callback
         )
 
-        future.add_done_callback(
-            self.localization_goal_response_callback
-        ) 
+        future.add_done_callback(self.localization_goal_response_callback)
     def localization_feedback_callback(self, feedback_msg):
 
         feedback = feedback_msg.feedback
@@ -262,9 +267,55 @@ class Phase_2(Node):
         )
 
         # Localization is complete; advance the state machine
-        self.state = "PHASE1"
+        self.state = self.localization_return_state
         self.localization_in_progress = False
     # Movement
+    def scoop_grasp(self):
+
+        # Prevent another timer iteration from starting this motion.
+        self.state = "SCOOP_MOVING"
+
+        # Get latest scoop grasp estimate.
+        if 'scoop_grasp' not in self.feature_transforms:
+            self.get_logger().error("Missing scoop_grasp estimate")
+            self.state = "ERROR"
+            return
+
+        tf = self.feature_transforms['scoop_grasp'].transform
+
+        waypoint = (
+            tf.translation.x,
+            tf.translation.y,
+            self.scoop_height,
+            1.0,
+            0.0,
+            0.0,
+            0.0
+        )
+
+        self.get_logger().info(
+            f"Scoop iteration {self.scoop_iterations + 1}/"
+            f"{self.max_scoop_iterations}"
+        )
+
+        if not self.move(waypoint, motionPlanner='rrtconnect'):
+            self.state = "ERROR"
+            return
+
+        self.scoop_iterations += 1
+
+        # Finished?
+        if self.scoop_iterations >= self.max_scoop_iterations:
+            self.get_logger().info("Scoop positioning complete!")
+            self.state = "SCOOP_DONE"
+            return
+
+        # Request another estimate before moving again.
+        self.start_localization(
+            ['scoop'],
+            return_state="SCOOP_MOVE"
+        )
+
     def start_grasp(self, screw_id=-1):
 
         if self.grasp_in_progress:
@@ -504,14 +555,28 @@ class Phase_2(Node):
 
         #1
         if self.state == "UNLOCALIZED":
-            self.start_localization(['bin'])
+            self.start_localization(['bin', 'bucket', 'scoop'])
 
         elif self.state == "PHASE1":
-            #TODO implement phase 1
+
             if not self.move("phase2_alt_home"):
                 self.state = "ERROR"
                 return
+
+            self.scoop_iterations = 0
+            self.state = "SCOOP_MOVE"
+
+
+        elif self.state == "SCOOP_MOVE":
+
+            self.scoop_grasp()
+
+
+        elif self.state == "SCOOP_DONE":
+
+            self.get_logger().info("Ready for next phase")
             self.state = "PHASE2"
+
 
         # elif self.state == "PHASE2":
 

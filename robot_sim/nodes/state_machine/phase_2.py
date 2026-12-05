@@ -504,7 +504,7 @@ class Phase_2(Node):
 
         #1
         if self.state == "UNLOCALIZED":
-            self.start_localization(['bin'])
+            self.start_localization(['bin', 'bucket', 'scoop'])
 
         elif self.state == "PHASE1":
             #TODO implement phase 1

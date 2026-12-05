@@ -1,5 +1,11 @@
 static_transforms:
 
+  wrist_camera_optical:
+    parent: wrist_mounted_camera_link
+    child: wrist_camera_optical_frame
+    translation: [0.0, 0.0, 0.0]
+    rotation: [-1.5707963, 0.0, -1.5707963]
+
   bucket:
     parent: bucket_tag
     child: bucket
@@ -16,6 +22,18 @@ static_transforms:
     parent: bin_tag
     child: bin
     translation: [0.0, 0.0, 0.0] #need to fill it in
+    rotation: [0.0, 0.0, 0.0]
+
+  bucket_approach:
+    parent: bucket
+    child: bucket_approach
+    translation: [0.0, 0.0, 0.0]
+    rotation: [0.0, 0.0, 0.0]
+
+  scoop_grasp:
+    parent: scoop
+    child: scoop_grasp
+    translation: [0.0, 0.0, 0.5]
     rotation: [0.0, 0.0, 0.0]
 
 grids:
@@ -43,11 +61,6 @@ grids:
 
     frame_prefix: container  
 
-  # bucket_center:
-  #   parent: bucket
-  #   child: bucket_center
-  #   translation: [0.0, 0.0, 0.05]
-  #   rotation: [0.0, 0.0, 0.0]
 
   # bucket_opening:
   #   parent: bucket

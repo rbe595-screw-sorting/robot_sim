@@ -19,18 +19,17 @@ def generate_launch_description():
     camera_bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
-        arguments=[
-            '/wrist_mounted_camera/image@sensor_msgs/msg/Image@gz.msgs.Image',
-            '/wrist_mounted_camera/camera_info@sensor_msgs/msg/CameraInfo@gz.msgs.CameraInfo',
-            '/wrist_mounted_camera/points@sensor_msgs/msg/PointCloud2@gz.msgs.PointCloudPacked'
+        parameters=[
+            {
+                'config_file': os.path.join(
+                    pkg_path,
+                    'config',
+                    'gazebo_camera_bridge.yaml'
+                ),
+                'use_sim_time': True
+            }
         ],
-        remappings=[
-            ('/wrist_mounted_camera/image', '/camera/camera/color/image_raw'),
-            ('/wrist_mounted_camera/camera_info', '/camera/camera/color/camera_info'),
-            ('/wrist_mounted_camera/points', '/camera/camera/depth/color/points')
-        ],
-        output='screen',
-        parameters=[{'use_sim_time': True}]
+        output='screen'
     )
 
     def get_available_worlds():
