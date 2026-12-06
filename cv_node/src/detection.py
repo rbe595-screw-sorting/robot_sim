@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""
-Screw detection + localisation node.
- 
-Pipeline
-  1. Detect screws in the colour image   (classical CV, YOLO, or hybrid)
-  2. Back-project pixel -> 3D in `world_frame` (table-plane ray intersection,
-     aligned depth image, or fixed depth)
-  3. Track detections over several frames (stable IDs, smoothing, rejects flicker)
-  4. Publish a TF frame per confirmed screw (screw_<id>), a PoseArray,
-     RViz markers, and a debug image.
-"""
- 
+
 import math
 import os
  
@@ -49,33 +38,11 @@ class Detection(Node):
  
         # ---------------- parameters ----------------
         # general
-        self.declare_parameter('detector', 'yolo')      # classical | yolo | hybrid
         self.declare_parameter('rate_hz', 5.0)
         self.declare_parameter('world_frame', 'base_link')
         self.declare_parameter('screw_frame_prefix', 'screw')
  
-        # classical CV
-        self.declare_parameter('threshold', 0)               # 0 -> Otsu (automatic)
-        self.declare_parameter('polarities', ['dark', 'light'])
-        self.declare_parameter('min_length', 5)             # px, long side of min-area rect
-        self.declare_parameter('max_length', 100)
-        self.declare_parameter('min_area', 100)              # px^2
-        self.declare_parameter('max_area_frac', 0.004)        # reject blobs bigger than this fraction of image
-        self.declare_parameter('min_aspect', 1.6)            # set ~1.5-2.0 if screws are lying on their side
-        self.declare_parameter('min_solidity', 0.7)         # area / convex hull area
-        self.declare_parameter('reject_border', True)
-        self.declare_parameter('min_width', 4)               # px, short side of min-area rect
-        self.declare_parameter('max_width', 50)
-        self.declare_parameter('workspace', [-5.0, 5.0, -5.0, 5.0])  # [xmin, xmax, ymin, ymax] in world_frame (m)
-        self.declare_parameter('debug_metrics', True)        # print per-blob numbers on /debug/image_proc
-        self.declare_parameter('mask_methods', ['global', 'edges'])  # any of: global local edges
-        self.declare_parameter('mask_close', 7)              # px; raise (15-25) to re-join fragmented shiny screws
-        self.declare_parameter('local_thresh', 25)           # min brightness difference vs local background
-        self.declare_parameter('local_bg_kernel', 61)        # px; must be wider than the screw's short side
-        self.declare_parameter('canny_low', 35)
-        self.declare_parameter('canny_high', 70)
-        self.declare_parameter('duplicate_iou', 0.50)
-        self.declare_parameter('duplicate_distance', 20)
+
  
         # YOLO
         self.declare_parameter('model_path', str(model_path))
@@ -95,8 +62,11 @@ class Detection(Node):
         self.declare_parameter('track_alpha', 0.3)           # EMA weight of new observation
         self.declare_parameter('min_hits', 10)
         self.declare_parameter('max_misses', 5)
+
+        self.declare_parameter('workspace', [-5.0, 5.0, -5.0, 5.0])  # [xmin, xmax, ymin, ymax] in world_frame (m)
  
         # visualisation
+        self.declare_parameter('debug_metrics', True)        # print per-blob numbers on /debug/image_proc
         self.declare_parameter('marker_size', 0.01)
 
         # self.declare_parameter('move_trans', 0.002)   # m between consecutive frames => "moving"
@@ -104,30 +74,10 @@ class Detection(Node):
         self.declare_parameter('move_trans', 1.1)   # m between consecutive frames => "moving"
         self.declare_parameter('move_rot', 1.1)     # rad between consecutive frames => "moving"
         p = lambda n: self.get_parameter(n).value
-        self.detector = p('detector')
         self.world_frame = p('world_frame')
         self.frame_prefix = p('screw_frame_prefix')
-        self.threshold = p('threshold')
-        self.polarities = list(p('polarities'))
-        self.min_length = p('min_length')
-        self.max_length = p('max_length')
-        self.min_area = p('min_area')
-        self.max_area_frac = p('max_area_frac')
-        self.min_aspect = p('min_aspect')
-        self.min_solidity = p('min_solidity')
-        self.reject_border = p('reject_border')
-        self.mask_methods = list(p('mask_methods'))
-        self.min_width = p('min_width')
-        self.max_width = p('max_width')
-        self.workspace = list(p('workspace'))
+        self.workspace = p('workspace')
         self.debug_metrics = p('debug_metrics')
-        self.mask_close = p('mask_close')
-        self.local_thresh = p('local_thresh')
-        self.local_bg_kernel = p('local_bg_kernel')
-        self.canny_low = p('canny_low')
-        self.canny_high = p('canny_high')
-        self.duplicate_iou = p('duplicate_iou')
-        self.duplicate_distance = p('duplicate_distance')
         self.conf_thres = p('confidence')
         self.position_mode = p('position_mode')
         self.plane_z = p('plane_z')
@@ -158,10 +108,8 @@ class Detection(Node):
         self.model = None
         self.device = 'cpu'
         self.prev_cam = None
- 
-        # ---------------- YOLO (optional) ----------------
-        if self.detector in ('yolo', 'hybrid'):
-            self._load_yolo(p('model_path'), p('inference_dev'))
+
+        self._load_yolo(p('model_path'), p('inference_dev'))
             
  
         # ---------------- ROS I/O ----------------
@@ -185,7 +133,7 @@ class Detection(Node):
  
         self.create_timer(1.0 / max(p('rate_hz'), 0.1), self.process_image)
         self.get_logger().info(
-            f"detector={self.detector}, position_mode={self.position_mode}, world_frame={self.world_frame}")
+            f"position_mode={self.position_mode}, world_frame={self.world_frame}")
  
     # =====================================================================
     # setup helpers / callbacks
@@ -216,9 +164,8 @@ class Detection(Node):
             self.model.to(self.device)
             self.get_logger().info(f"Loaded YOLO model {model_path} on {self.device}")
         except Exception as exc:
-            self.get_logger().error(f"YOLO load failed ({exc}); falling back to classical detector")
+            self.get_logger().error(f"YOLO load failed ({exc})")
             self.model = None
-            self.detector = 'classical'
  
     # parameter name -> attribute name, for live tuning with `ros2 param set`
     RUNTIME_PARAMS = {
@@ -265,147 +212,8 @@ class Detection(Node):
     # =====================================================================
     # 2D detection
     # =====================================================================
-    @staticmethod
-    def intersection_over_union(a, b):
-        ax, ay, aw, ah = a
-        bx, by, bw, bh = b
-        ix = max(0, min(ax + aw, bx + bw) - max(ax, bx))
-        iy = max(0, min(ay + ah, by + bh) - max(ay, by))
-        inter = ix * iy
-        union = aw * ah + bw * bh - inter
-        return inter / union if union else 0.0
  
-    def is_duplicate(self, a, b):
-        iou = self.intersection_over_union(a['bbox'], b['bbox'])
-        dist = np.linalg.norm(np.array(a['centroid']) - np.array(b['centroid']))
-        return iou > self.duplicate_iou or dist < self.duplicate_distance
- 
-    def remove_duplicates(self, dets):
-        unique = []
-        for d in sorted(dets, key=lambda d: -d['area']):   # keep the larger blob
-            if not any(self.is_duplicate(d, u) for u in unique):
-                unique.append(d)
-        return unique
- 
-    def _clean(self, mask):
-        k = max(1, int(self.mask_close))
-        k_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
-        k_open = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
-        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, k_close)
-        return cv2.morphologyEx(mask, cv2.MORPH_OPEN, k_open)
- 
-    def create_mask(self, gray, polarity):
-        """Global threshold (Otsu if threshold<=0)."""
-        flag = cv2.THRESH_BINARY_INV if polarity == 'dark' else cv2.THRESH_BINARY
-        if self.threshold <= 0:
-            _, mask = cv2.threshold(gray, 0, 255, flag + cv2.THRESH_OTSU)
-        else:
-            _, mask = cv2.threshold(gray, self.threshold, 255, flag)
-        return self._clean(mask)
- 
-    def local_mask(self, gray):
-        """Anything that differs from its local background, bright OR dark.
-        Works for mid-gray / shiny objects that a global threshold misses."""
-        h, w = gray.shape
-        s = 4   # estimate the background at 1/4 resolution (fast)
-        small = cv2.resize(gray, (max(1, w // s), max(1, h // s)), interpolation=cv2.INTER_AREA)
-        k = max(3, (int(self.local_bg_kernel) // s) | 1)
-        bg = cv2.resize(cv2.medianBlur(small, k), (w, h), interpolation=cv2.INTER_LINEAR)
-        _, mask = cv2.threshold(cv2.absdiff(gray, bg), self.local_thresh, 255, cv2.THRESH_BINARY)
-        return self._clean(mask)
- 
-    def edge_mask(self, gray):
-        """Fill closed Canny outlines. Metal has strong edges even when its brightness matches the table."""
-        edges = cv2.Canny(gray, self.canny_low, self.canny_high)
-        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-        edges = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, k, iterations=2)
-        cnts, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        mask = np.zeros_like(edges)
-        cv2.drawContours(mask, cnts, -1, 255, cv2.FILLED)
-        return mask
- 
-    def _rej(self, reason):
-        self.reject_counts[reason] = self.reject_counts.get(reason, 0) + 1
-        return None
- 
-    def evaluate_contour(self, contour, shape):
-        """Shape-filter a contour; return a candidate dict or None."""
-        h_img, w_img = shape[:2]
-        area = cv2.contourArea(contour)
-        if area < self.min_area:
-            return self._rej('min_area')
-        if area > self.max_area_frac * h_img * w_img:
-            return self._rej('max_area_frac')
- 
-        rect = cv2.minAreaRect(contour)
-        (_, _), (rw, rh), _ = rect
-        length, width = max(rw, rh), min(rw, rh)
-        if width < 1:
-            return self._rej('degenerate')
-        if length < self.min_length:
-            return self._rej('min_length')
-        if length > self.max_length:
-            return self._rej('max_length')
-        if width < self.min_width:
-            return self._rej('min_width')
-        if width > self.max_width:
-            return self._rej('max_width')
-        if length / width < self.min_aspect:
-            return self._rej('min_aspect')
- 
-        hull_area = cv2.contourArea(cv2.convexHull(contour))
-        if hull_area <= 0 or area / hull_area < self.min_solidity:
-            return self._rej('min_solidity')
- 
-        x, y, w, h = cv2.boundingRect(contour)
-        if self.reject_border and (x <= 1 or y <= 1 or x + w >= w_img - 1 or y + h >= h_img - 1):
-            return self._rej('border')
- 
-        m = cv2.moments(contour)
-        if m['m00'] == 0:
-            return self._rej('degenerate')
-        cx, cy = m['m10'] / m['m00'], m['m01'] / m['m00']
- 
-        pts = cv2.boxPoints(rect)
-        e0, e1 = pts[1] - pts[0], pts[2] - pts[1]
-        e = e0 if np.linalg.norm(e0) >= np.linalg.norm(e1) else e1
-        axis = e / (np.linalg.norm(e) + 1e-9)
- 
-        return {'centroid': (cx, cy), 'axis': axis, 'bbox': (x, y, w, h),
-                'contour': contour, 'area': area, 'conf': 1.0,
-                'length': length, 'width': width, 'solidity': area / hull_area}
- 
-    def detect_classical(self, bgr):
-        gray = cv2.GaussianBlur(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY), (5, 5), 0)
- 
-        masks = []
-        if 'global' in self.mask_methods:
-            for polarity in self.polarities:
-                masks.append((f'global-{polarity}', self.create_mask(gray, polarity)))
-        if 'local' in self.mask_methods:
-            masks.append(('local', self.local_mask(gray)))
-        if 'edges' in self.mask_methods:
-            masks.append(('edges', self.edge_mask(gray)))
- 
-        self.reject_counts = {}
-        cands = []
-        combined = np.zeros_like(gray)
-        for name, mask in masks:
-            combined = cv2.bitwise_or(combined, mask)
-            contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-            for c in contours:
-                cand = self.evaluate_contour(c, bgr.shape)
-                if cand is not None:
-                    cand['source'] = name
-                    cands.append(cand)
- 
-        self.debug_mask.publish(self.br.cv2_to_imgmsg(combined, encoding='mono8'))
-        # if self.reject_counts:
-        #     self.get_logger().info(f"rejected blobs by filter: {self.reject_counts}",
-        #                            throttle_duration_sec=2.0)
-        return self.remove_duplicates(cands)
- 
-    def detect_yolo(self, bgr):
+    def detect(self, bgr):
 
         # ---------------------------------------------------------
         # Run inference
@@ -583,29 +391,6 @@ class Detection(Node):
         )
 
         return dets
- 
-    def detect(self, bgr):
-        if self.detector == 'classical' or self.model is None:
-            return self.detect_classical(bgr)
- 
-        yolo = self.detect_yolo(bgr)
-        if self.detector == 'yolo':
-            return yolo
- 
-        # hybrid: YOLO decides *what* is a screw, classical CV refines centroid + orientation
-        classical = self.detect_classical(bgr)
-        out = []
-        for y in yolo:
-            x, yy, w, h = y['bbox']
-            inside = [c for c in classical
-                      if x <= c['centroid'][0] <= x + w and yy <= c['centroid'][1] <= yy + h]
-            if inside:
-                best = max(inside, key=lambda c: c['area'])
-                best['conf'] = y['conf']
-                out.append(best)
-            else:
-                out.append(y)
-        return out
  
     # =====================================================================
     # 2D -> 3D
