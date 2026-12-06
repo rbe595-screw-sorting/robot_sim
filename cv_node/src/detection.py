@@ -50,9 +50,6 @@ class Detection(Node):
         self.declare_parameter('inference_dev', 'amd')       # amd | nvidia | cpu
  
         # 3D position
-        self.declare_parameter('position_mode', 'depth')     # plane | depth | fixed
-        self.declare_parameter('plane_z', -0.1135)               # z of screw centre in world_frame (plane mode)
-        self.declare_parameter('fixed_depth', 0.1135)        # m (fixed mode)
         self.declare_parameter('color_topic', '/camera/camera/color/image_raw')
         self.declare_parameter('info_topic', '/camera/camera/color/camera_info')
         self.declare_parameter('depth_topic', '/camera/camera/aligned_depth_to_color/image_raw')
@@ -79,9 +76,6 @@ class Detection(Node):
         self.workspace = p('workspace')
         self.debug_metrics = p('debug_metrics')
         self.conf_thres = p('confidence')
-        self.position_mode = p('position_mode')
-        self.plane_z = p('plane_z')
-        self.fixed_depth = p('fixed_depth')
         self.match_dist = p('track_match_dist')
         self.alpha = p('track_alpha')
         self.min_hits = p('min_hits')
@@ -91,9 +85,7 @@ class Detection(Node):
         self.imgsz = p('imgsz')
         self.class_names = ['screw']
         self.move_trans = p('move_trans')
-        self.move_rot = p('move_rot')
-        self.add_on_set_parameters_callback(self.on_param_change)
- 
+        self.move_rot = p('move_rot') 
         # ---------------- state ----------------
         self.br = CvBridge()
         self.img_msg = None
@@ -119,8 +111,7 @@ class Detection(Node):
  
         self.create_subscription(Image, p('color_topic'), self.on_image, qos_profile_sensor_data)
         self.create_subscription(CameraInfo, p('info_topic'), self.on_info, qos_profile_sensor_data)
-        if self.position_mode == 'depth':
-            self.create_subscription(Image, p('depth_topic'), self.on_depth, qos_profile_sensor_data)
+        self.create_subscription(Image, p('depth_topic'), self.on_depth, qos_profile_sensor_data)
  
         self.screw_world_pts = self.create_publisher(PointStamped, '/screw_location', 10)
         self.pose_pub = self.create_publisher(PoseArray, '/screw_poses', 10)
@@ -132,8 +123,6 @@ class Detection(Node):
         self.world_pt_debug = self.create_publisher(MarkerArray, '/debug/world_pts', 10)
  
         self.create_timer(1.0 / max(p('rate_hz'), 0.1), self.process_image)
-        self.get_logger().info(
-            f"position_mode={self.position_mode}, world_frame={self.world_frame}")
  
     # =====================================================================
     # setup helpers / callbacks
@@ -167,37 +156,6 @@ class Detection(Node):
             self.get_logger().error(f"YOLO load failed ({exc})")
             self.model = None
  
-    # parameter name -> attribute name, for live tuning with `ros2 param set`
-    RUNTIME_PARAMS = {
-        'threshold': 'threshold', 'polarities': 'polarities',
-        'min_length': 'min_length', 'max_length': 'max_length',
-        'min_area': 'min_area', 'max_area_frac': 'max_area_frac',
-        'min_aspect': 'min_aspect', 'min_solidity': 'min_solidity',
-        'reject_border': 'reject_border',
-        'min_width': 'min_width', 'max_width': 'max_width',
-        'workspace': 'workspace', 'debug_metrics': 'debug_metrics',
-        'mask_methods': 'mask_methods', 'mask_close': 'mask_close',
-        'local_thresh': 'local_thresh', 'local_bg_kernel': 'local_bg_kernel',
-        'canny_low': 'canny_low', 'canny_high': 'canny_high',
-        'duplicate_iou': 'duplicate_iou', 'duplicate_distance': 'duplicate_distance',
-        'confidence': 'conf_thres',
-        'plane_z': 'plane_z', 'fixed_depth': 'fixed_depth',
-        'track_match_dist': 'match_dist', 'track_alpha': 'alpha',
-        'min_hits': 'min_hits', 'max_misses': 'max_misses',
-        'marker_size': 'marker_size',
-        'imgsz': 'imgsz',
-    }
- 
-    def on_param_change(self, params):
-        for prm in params:
-            attr = self.RUNTIME_PARAMS.get(prm.name)
-            if attr is None:
-                return SetParametersResult(
-                    successful=False, reason=f"'{prm.name}' can't be changed at runtime (restart the node)")
-            setattr(self, attr, prm.value)
-            self.get_logger().info(f"{prm.name} = {prm.value}")
-        self.tracks = []   # old tracks were built with the old settings
-        return SetParametersResult(successful=True)
  
     def on_image(self, msg: Image):
         self.img_msg = msg   # converted lazily in the timer (saves CPU)
@@ -416,18 +374,8 @@ class Detection(Node):
         """
         ray = self.pixel_ray(u, v)
  
-        if self.position_mode == 'plane' and z is None:
-            # intersect camera ray with horizontal plane z = plane_z in world frame
-            d = R @ ray
-            if abs(d[2]) < 1e-6:
-                return None
-            s = (self.plane_z - t[2]) / d[2]
-            if s <= 0:
-                return None
-            return t + s * d, s
- 
         if z is None:
-            z = self.sample_depth(u, v) if self.position_mode == 'depth' else self.fixed_depth
+            z = self.sample_depth(u, v)
         if z is None or not np.isfinite(z) or z <= 0:
             return None
         return R @ (ray * z) + t, z
@@ -569,12 +517,11 @@ class Detection(Node):
  
         bgr = self.br.imgmsg_to_cv2(msg, desired_encoding='bgr8')
  
-        if self.position_mode == 'depth':
-            if self.depth_msg is None:
-                self.get_logger().warn("waiting for depth image", throttle_duration_sec=2.0)
-                return
-            depth = self.br.imgmsg_to_cv2(self.depth_msg, desired_encoding='passthrough')
-            self.depth_np = depth.astype(np.float32) * (0.001 if depth.dtype == np.uint16 else 1.0)
+        if self.depth_msg is None:
+            self.get_logger().warn("waiting for depth image", throttle_duration_sec=2.0)
+            return
+        depth = self.br.imgmsg_to_cv2(self.depth_msg, desired_encoding='passthrough')
+        self.depth_np = depth.astype(np.float32) * (0.001 if depth.dtype == np.uint16 else 1.0)
  
         cam_tf = self.lookup_cam_tf(msg.header.frame_id, msg.header.stamp)
         if cam_tf is None:
@@ -603,7 +550,7 @@ class Detection(Node):
             # orientation: project a second point along the screw's long axis
             yaw = 0.0
             u2, v2 = np.array([u, v]) + c['axis'] * 20.0
-            res2 = self.pixel_to_world(u2, v2, R, t, z=None if self.position_mode == 'plane' else z)
+            res2 = self.pixel_to_world(u2, v2, R, t, z=z)
             if res2 is not None:
                 d = res2[0] - p_world
                 yaw = math.atan2(d[1], d[0])

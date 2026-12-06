@@ -4,7 +4,7 @@
   <name>cv_node</name>
   <version>0.0.0</version>
   <description>ROS 2 package template (ament_cmake)</description>
-  <maintainer email="kmherbstzuber@wpi.edu">k herbstzuber</maintainer>
+  <maintainer email="golankford@wpi.edu">Gage O Lankford</maintainer>
   <license>-TODO: Add Liscense</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
