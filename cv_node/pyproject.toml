@@ -10,6 +10,8 @@ dependencies = [
     "pyrealsense2>=2.59.2.11152",
     "pyyaml>=6.0.4",
     "numpy<2",
+    "scikit-learn>=1.9.1",
+    "hdbscan>=0.8.44",
 ]
 
 [[tool.uv.index]]

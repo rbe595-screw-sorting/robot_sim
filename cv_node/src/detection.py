@@ -29,11 +29,11 @@ from sensor_msgs.msg import CameraInfo, Image
 from visualization_msgs.msg import Marker, MarkerArray
 from ament_index_python.packages import get_package_share_directory
 from pathlib import Path
-package_share = Path(
-    get_package_share_directory('cv_node')
-)
+from screw_sorting_interfaces.msg import Screw, ScrewArray
 
+package_share = Path(get_package_share_directory('cv_node'))
 model_path = package_share / 'weights' / 'screwSegmentationModel.pt'
+
 def quat_to_rot(q):
     x, y, z, w = q.x, q.y, q.z, q.w
     return np.array([
@@ -53,6 +53,7 @@ class Detection(Node):
         self.declare_parameter('rate_hz', 5.0)
         self.declare_parameter('world_frame', 'base_link')
         self.declare_parameter('screw_frame_prefix', 'screw')
+        self.declare_parameter('imgsz', 960)
  
         # classical CV
         self.declare_parameter('threshold', 0)               # 0 -> Otsu (automatic)
@@ -99,10 +100,10 @@ class Detection(Node):
         # visualisation
         self.declare_parameter('marker_size', 0.01)
 
-        # self.declare_parameter('move_trans', 0.002)   # m between consecutive frames => "moving"
-        # self.declare_parameter('move_rot', 0.003)     # rad between consecutive frames => "moving"
         self.declare_parameter('move_trans', 1.1)   # m between consecutive frames => "moving"
         self.declare_parameter('move_rot', 1.1)     # rad between consecutive frames => "moving"
+
+
         p = lambda n: self.get_parameter(n).value
         self.detector = p('detector')
         self.world_frame = p('world_frame')
@@ -137,11 +138,11 @@ class Detection(Node):
         self.min_hits = p('min_hits')
         self.max_misses = p('max_misses')
         self.marker_size = p('marker_size')
-        self.declare_parameter('imgsz', 960)
         self.imgsz = p('imgsz')
         self.class_names = ['screw']
         self.move_trans = p('move_trans')
         self.move_rot = p('move_rot')
+
         self.add_on_set_parameters_callback(self.on_param_change)
  
         # ---------------- state ----------------
@@ -179,6 +180,10 @@ class Detection(Node):
         self.debug_cv = self.create_publisher(Image, '/debug/image_proc', 10)
         self.debug_yolo = self.create_publisher(Image, '/debug/yolo', 10)
         self.debug_mask = self.create_publisher(Image, '/debug/mask', 10)
+
+        # publishes a list of screws with class markers
+        self.screw_pub = self.create_publisher(ScrewArray, '/screws', 10)
+
         # raw, un-smoothed per-frame detections (used by the grasp executor)
         self.obs_pub = self.create_publisher(PoseArray, '/screw_observations', 10)
         self.world_pt_debug = self.create_publisher(MarkerArray, '/debug/world_pts', 10)
@@ -406,7 +411,6 @@ class Detection(Node):
         return self.remove_duplicates(cands)
  
     def detect_yolo(self, bgr):
-
         # ---------------------------------------------------------
         # Run inference
         # ---------------------------------------------------------
@@ -416,7 +420,7 @@ class Detection(Node):
             imgsz=self.imgsz,
             conf=self.conf_thres,
             device=self.device,
-            verbose=False,
+            verbose=False
         )
 
         result = results[0]
@@ -437,15 +441,14 @@ class Detection(Node):
         confidences = result.obb.conf.cpu().numpy()
         classes = result.obb.cls.cpu().numpy().astype(int)
 
-        annotated = bgr.copy()
+        
+        annotated = bgr.copy() # <-- use this in the future
 
         # ---------------------------------------------------------
         # Process detections
         # ---------------------------------------------------------
 
-        for points, confidence, class_id in zip(
-            corners, confidences, classes
-        ):
+        for points, confidence, class_id in zip(corners, confidences, classes):
 
             points = np.asarray(points, dtype=np.float32)
 
@@ -513,23 +516,18 @@ class Detection(Node):
                     float(centroid[0]),
                     float(centroid[1]),
                 ),
-
                 'axis': axis,
-
                 'bbox': bbox,
-
                 'obb': points,
-
                 'contour': None,
-
                 'area': float(area),
-
                 'conf': float(confidence),
-
                 'class_id': int(class_id),
-
                 'class_name': class_name,
             })
+
+            # NOTE: add publisher here for classification
+            
 
             # -----------------------------------------------------
             # Debug visualization
@@ -564,9 +562,7 @@ class Detection(Node):
             # Draw the estimated long axis
             center = tuple(np.round(centroid).astype(int))
 
-            axis_end = tuple(
-                np.round(centroid + axis * 25).astype(int)
-            )
+            axis_end = tuple(np.round(centroid + axis * 25).astype(int))
 
             cv2.line(
                 annotated,
@@ -767,7 +763,7 @@ class Detection(Node):
             self.tf_broadcaster.sendTransform(transforms)
         self.pose_pub.publish(poses)
         self.world_pt_debug.publish(markers)
- 
+
     # =====================================================================
     # main loop
     # =====================================================================

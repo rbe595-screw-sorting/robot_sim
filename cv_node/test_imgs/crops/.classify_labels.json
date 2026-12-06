@@ -1,0 +1,986 @@
+{
+  "image1_screw_001.png": {
+    "filename": "image1_screw_001_a.png",
+    "label": "a"
+  },
+  "image1_screw_002.png": {
+    "filename": "image1_screw_002_b.png",
+    "label": "b"
+  },
+  "image1_screw_003.png": {
+    "filename": "image1_screw_003_c.png",
+    "label": "c"
+  },
+  "image1_screw_004.png": {
+    "filename": "image1_screw_004_d.png",
+    "label": "d"
+  },
+  "image2_screw_001.png": {
+    "filename": "image2_screw_001_b.png",
+    "label": "b"
+  },
+  "image2_screw_002.png": {
+    "filename": "image2_screw_002_a.png",
+    "label": "a"
+  },
+  "image2_screw_003.png": {
+    "filename": "image2_screw_003_c.png",
+    "label": "c"
+  },
+  "image2_screw_004.png": {
+    "filename": "image2_screw_004_d.png",
+    "label": "d"
+  },
+  "image2_screw_005.png": {
+    "filename": "image2_screw_005_e.png",
+    "label": "e"
+  },
+  "image3_screw_001.png": {
+    "filename": "image3_screw_001_b.png",
+    "label": "b"
+  },
+  "image3_screw_002.png": {
+    "filename": "image3_screw_002_b.png",
+    "label": "b"
+  },
+  "image3_screw_003.png": {
+    "filename": "image3_screw_003_a.png",
+    "label": "a"
+  },
+  "image3_screw_004.png": {
+    "filename": "image3_screw_004_c.png",
+    "label": "c"
+  },
+  "image3_screw_005.png": {
+    "filename": "image3_screw_005_c.png",
+    "label": "c"
+  },
+  "image3_screw_006.png": {
+    "filename": "image3_screw_006_d.png",
+    "label": "d"
+  },
+  "image3_screw_007.png": {
+    "filename": "image3_screw_007_d.png",
+    "label": "d"
+  },
+  "image3_screw_008.png": {
+    "filename": "image3_screw_008_e.png",
+    "label": "e"
+  },
+  "image3_screw_009.png": {
+    "filename": "image3_screw_009_e.png",
+    "label": "e"
+  },
+  "image3_screw_010.png": {
+    "filename": "image3_screw_010_d.png",
+    "label": "d"
+  },
+  "image3_screw_011.png": {
+    "filename": "image3_screw_011_e.png",
+    "label": "e"
+  },
+  "image3_screw_012.png": {
+    "filename": "image3_screw_012_e.png",
+    "label": "e"
+  },
+  "image3_screw_013.png": {
+    "filename": "image3_screw_013_e.png",
+    "label": "e"
+  },
+  "image3_screw_014.png": {
+    "filename": "image3_screw_014_e.png",
+    "label": "e"
+  },
+  "image4_screw_001.png": {
+    "filename": "image4_screw_001_b.png",
+    "label": "b"
+  },
+  "image4_screw_002.png": {
+    "filename": "image4_screw_002_b.png",
+    "label": "b"
+  },
+  "image4_screw_003.png": {
+    "filename": "image4_screw_003_a.png",
+    "label": "a"
+  },
+  "image4_screw_004.png": {
+    "filename": "image4_screw_004_a.png",
+    "label": "a"
+  },
+  "image4_screw_005.png": {
+    "filename": "image4_screw_005_a.png",
+    "label": "a"
+  },
+  "image4_screw_006.png": {
+    "filename": "image4_screw_006_a.png",
+    "label": "a"
+  },
+  "image4_screw_007.png": {
+    "filename": "image4_screw_007_c.png",
+    "label": "c"
+  },
+  "image4_screw_008.png": {
+    "filename": "image4_screw_008_c.png",
+    "label": "c"
+  },
+  "image4_screw_009.png": {
+    "filename": "image4_screw_009_d.png",
+    "label": "d"
+  },
+  "image4_screw_010.png": {
+    "filename": "image4_screw_010_e.png",
+    "label": "e"
+  },
+  "image4_screw_011.png": {
+    "filename": "image4_screw_011_d.png",
+    "label": "d"
+  },
+  "image4_screw_012.png": {
+    "filename": "image4_screw_012_e.png",
+    "label": "e"
+  },
+  "image4_screw_013.png": {
+    "filename": "image4_screw_013_e.png",
+    "label": "e"
+  },
+  "image4_screw_014.png": {
+    "filename": "image4_screw_014_e.png",
+    "label": "e"
+  },
+  "image4_screw_015.png": {
+    "filename": "image4_screw_015_e.png",
+    "label": "e"
+  },
+  "image4_screw_016.png": {
+    "filename": "image4_screw_016_d.png",
+    "label": "d"
+  },
+  "image5_screw_001.png": {
+    "filename": "image5_screw_001_a.png",
+    "label": "a"
+  },
+  "image5_screw_002.png": {
+    "filename": "image5_screw_002_a.png",
+    "label": "a"
+  },
+  "image5_screw_003.png": {
+    "filename": "image5_screw_003_a.png",
+    "label": "a"
+  },
+  "image5_screw_004.png": {
+    "filename": "image5_screw_004_b.png",
+    "label": "b"
+  },
+  "image5_screw_005.png": {
+    "filename": "image5_screw_005_b.png",
+    "label": "b"
+  },
+  "image5_screw_006.png": {
+    "filename": "image5_screw_006_a.png",
+    "label": "a"
+  },
+  "image5_screw_008.png": {
+    "filename": "image5_screw_008_d.png",
+    "label": "d"
+  },
+  "image5_screw_009.png": {
+    "filename": "image5_screw_009_c.png",
+    "label": "c"
+  },
+  "image5_screw_010.png": {
+    "filename": "image5_screw_010_e.png",
+    "label": "e"
+  },
+  "image5_screw_011.png": {
+    "filename": "image5_screw_011_e.png",
+    "label": "e"
+  },
+  "image5_screw_012.png": {
+    "filename": "image5_screw_012_e.png",
+    "label": "e"
+  },
+  "image5_screw_013.png": {
+    "filename": "image5_screw_013_d.png",
+    "label": "d"
+  },
+  "image5_screw_014.png": {
+    "filename": "image5_screw_014_e.png",
+    "label": "e"
+  },
+  "image5_screw_015.png": {
+    "filename": "image5_screw_015_e.png",
+    "label": "e"
+  },
+  "image5_screw_016.png": {
+    "filename": "image5_screw_016_e.png",
+    "label": "e"
+  },
+  "image5_screw_017.png": {
+    "filename": "image5_screw_017_d.png",
+    "label": "d"
+  },
+  "image5_screw_018.png": {
+    "filename": "image5_screw_018_e.png",
+    "label": "e"
+  },
+  "image5_screw_019.png": {
+    "filename": "image5_screw_019_d.png",
+    "label": "d"
+  },
+  "image6_screw_001.png": {
+    "filename": "image6_screw_001_a.png",
+    "label": "a"
+  },
+  "image6_screw_002.png": {
+    "filename": "image6_screw_002_a.png",
+    "label": "a"
+  },
+  "image6_screw_003.png": {
+    "filename": "image6_screw_003_a.png",
+    "label": "a"
+  },
+  "image6_screw_004.png": {
+    "filename": "image6_screw_004_e.png",
+    "label": "e"
+  },
+  "image6_screw_005.png": {
+    "filename": "image6_screw_005_a.png",
+    "label": "a"
+  },
+  "image6_screw_006.png": {
+    "filename": "image6_screw_006_b.png",
+    "label": "b"
+  },
+  "image6_screw_007.png": {
+    "filename": "image6_screw_007_a.png",
+    "label": "a"
+  },
+  "image6_screw_008.png": {
+    "filename": "image6_screw_008_b.png",
+    "label": "b"
+  },
+  "image6_screw_009.png": {
+    "filename": "image6_screw_009_a.png",
+    "label": "a"
+  },
+  "image6_screw_010.png": {
+    "filename": "image6_screw_010_d.png",
+    "label": "d"
+  },
+  "image6_screw_011.png": {
+    "filename": "image6_screw_011_e.png",
+    "label": "e"
+  },
+  "image6_screw_012.png": {
+    "filename": "image6_screw_012_d.png",
+    "label": "d"
+  },
+  "image6_screw_014.png": {
+    "filename": "image6_screw_014_e.png",
+    "label": "e"
+  },
+  "image6_screw_015.png": {
+    "filename": "image6_screw_015_e.png",
+    "label": "e"
+  },
+  "image6_screw_016.png": {
+    "filename": "image6_screw_016_d.png",
+    "label": "d"
+  },
+  "image6_screw_018.png": {
+    "filename": "image6_screw_018_c.png",
+    "label": "c"
+  },
+  "image6_screw_019.png": {
+    "filename": "image6_screw_019_e.png",
+    "label": "e"
+  },
+  "image6_screw_020.png": {
+    "filename": "image6_screw_020_e.png",
+    "label": "e"
+  },
+  "image6_screw_021.png": {
+    "filename": "image6_screw_021_e.png",
+    "label": "e"
+  },
+  "image6_screw_022.png": {
+    "filename": "image6_screw_022_d.png",
+    "label": "d"
+  },
+  "image6_screw_023.png": {
+    "filename": "image6_screw_023_e.png",
+    "label": "e"
+  },
+  "image7_screw_001.png": {
+    "filename": "image7_screw_001_b.png",
+    "label": "b"
+  },
+  "image7_screw_002.png": {
+    "filename": "image7_screw_002_b.png",
+    "label": "b"
+  },
+  "image7_screw_003.png": {
+    "filename": "image7_screw_003_a.png",
+    "label": "a"
+  },
+  "image7_screw_004.png": {
+    "filename": "image7_screw_004_a.png",
+    "label": "a"
+  },
+  "image7_screw_005.png": {
+    "filename": "image7_screw_005_a.png",
+    "label": "a"
+  },
+  "image7_screw_006.png": {
+    "filename": "image7_screw_006_a.png",
+    "label": "a"
+  },
+  "image7_screw_008.png": {
+    "filename": "image7_screw_008_e.png",
+    "label": "e"
+  },
+  "image7_screw_009.png": {
+    "filename": "image7_screw_009_a.png",
+    "label": "a"
+  },
+  "image7_screw_010.png": {
+    "filename": "image7_screw_010_a.png",
+    "label": "a"
+  },
+  "image7_screw_011.png": {
+    "filename": "image7_screw_011_a.png",
+    "label": "a"
+  },
+  "image7_screw_012.png": {
+    "filename": "image7_screw_012_e.png",
+    "label": "e"
+  },
+  "image7_screw_013.png": {
+    "filename": "image7_screw_013_e.png",
+    "label": "e"
+  },
+  "image7_screw_014.png": {
+    "filename": "image7_screw_014_c.png",
+    "label": "c"
+  },
+  "image7_screw_015.png": {
+    "filename": "image7_screw_015_a.png",
+    "label": "a"
+  },
+  "image7_screw_016.png": {
+    "filename": "image7_screw_016_e.png",
+    "label": "e"
+  },
+  "image7_screw_017.png": {
+    "filename": "image7_screw_017_e.png",
+    "label": "e"
+  },
+  "image7_screw_018.png": {
+    "filename": "image7_screw_018_e.png",
+    "label": "e"
+  },
+  "image7_screw_019.png": {
+    "filename": "image7_screw_019_e.png",
+    "label": "e"
+  },
+  "image7_screw_020.png": {
+    "filename": "image7_screw_020_d.png",
+    "label": "d"
+  },
+  "image7_screw_021.png": {
+    "filename": "image7_screw_021_e.png",
+    "label": "e"
+  },
+  "image7_screw_022.png": {
+    "filename": "image7_screw_022_d.png",
+    "label": "d"
+  },
+  "image7_screw_023.png": {
+    "filename": "image7_screw_023_e.png",
+    "label": "e"
+  },
+  "image7_screw_024.png": {
+    "filename": "image7_screw_024_e.png",
+    "label": "e"
+  },
+  "image7_screw_025.png": {
+    "filename": "image7_screw_025_e.png",
+    "label": "e"
+  },
+  "image7_screw_026.png": {
+    "filename": "image7_screw_026_d.png",
+    "label": "d"
+  },
+  "image7_screw_027.png": {
+    "filename": "image7_screw_027_c.png",
+    "label": "c"
+  },
+  "image7_screw_028.png": {
+    "filename": "image7_screw_028_e.png",
+    "label": "e"
+  },
+  "image7_screw_029.png": {
+    "filename": "image7_screw_029_a.png",
+    "label": "a"
+  },
+  "image7_screw_030.png": {
+    "filename": "image7_screw_030_d.png",
+    "label": "d"
+  },
+  "image7_screw_031.png": {
+    "filename": "image7_screw_031_e.png",
+    "label": "e"
+  },
+  "image7_screw_032.png": {
+    "filename": "image7_screw_032_d.png",
+    "label": "d"
+  },
+  "image7_screw_033.png": {
+    "filename": "image7_screw_033_e.png",
+    "label": "e"
+  },
+  "image7_screw_034.png": {
+    "filename": "image7_screw_034_c.png",
+    "label": "c"
+  },
+  "image7_screw_035.png": {
+    "filename": "image7_screw_035_d.png",
+    "label": "d"
+  },
+  "image7_screw_036.png": {
+    "filename": "image7_screw_036_e.png",
+    "label": "e"
+  },
+  "image7_screw_037.png": {
+    "filename": "image7_screw_037_c.png",
+    "label": "c"
+  },
+  "image7_screw_039.png": {
+    "filename": "image7_screw_039_a.png",
+    "label": "a"
+  },
+  "image7_screw_040.png": {
+    "filename": "image7_screw_040_a.png",
+    "label": "a"
+  },
+  "image7_screw_041.png": {
+    "filename": "image7_screw_041_a.png",
+    "label": "a"
+  },
+  "image8_screw_001.png": {
+    "filename": "image8_screw_001_a.png",
+    "label": "a"
+  },
+  "image8_screw_002.png": {
+    "filename": "image8_screw_002_b.png",
+    "label": "b"
+  },
+  "image8_screw_003.png": {
+    "filename": "image8_screw_003_a.png",
+    "label": "a"
+  },
+  "image8_screw_004.png": {
+    "filename": "image8_screw_004_a.png",
+    "label": "a"
+  },
+  "image8_screw_005.png": {
+    "filename": "image8_screw_005_a.png",
+    "label": "a"
+  },
+  "image8_screw_006.png": {
+    "filename": "image8_screw_006_b.png",
+    "label": "b"
+  },
+  "image8_screw_007.png": {
+    "filename": "image8_screw_007_a.png",
+    "label": "a"
+  },
+  "image8_screw_008.png": {
+    "filename": "image8_screw_008_a.png",
+    "label": "a"
+  },
+  "image8_screw_009.png": {
+    "filename": "image8_screw_009_a.png",
+    "label": "a"
+  },
+  "image8_screw_010.png": {
+    "filename": "image8_screw_010_a.png",
+    "label": "a"
+  },
+  "image8_screw_011.png": {
+    "filename": "image8_screw_011_a.png",
+    "label": "a"
+  },
+  "image8_screw_012.png": {
+    "filename": "image8_screw_012_a.png",
+    "label": "a"
+  },
+  "image8_screw_013.png": {
+    "filename": "image8_screw_013_a.png",
+    "label": "a"
+  },
+  "image8_screw_014.png": {
+    "filename": "image8_screw_014_a.png",
+    "label": "a"
+  },
+  "image8_screw_015.png": {
+    "filename": "image8_screw_015_a.png",
+    "label": "a"
+  },
+  "image8_screw_016.png": {
+    "filename": "image8_screw_016_a.png",
+    "label": "a"
+  },
+  "image8_screw_017.png": {
+    "filename": "image8_screw_017_e.png",
+    "label": "e"
+  },
+  "image8_screw_018.png": {
+    "filename": "image8_screw_018_c.png",
+    "label": "c"
+  },
+  "image8_screw_019.png": {
+    "filename": "image8_screw_019_d.png",
+    "label": "d"
+  },
+  "image8_screw_020.png": {
+    "filename": "image8_screw_020_a.png",
+    "label": "a"
+  },
+  "image8_screw_021.png": {
+    "filename": "image8_screw_021_e.png",
+    "label": "e"
+  },
+  "image8_screw_022.png": {
+    "filename": "image8_screw_022_e.png",
+    "label": "e"
+  },
+  "image8_screw_023.png": {
+    "filename": "image8_screw_023_e.png",
+    "label": "e"
+  },
+  "image8_screw_024.png": {
+    "filename": "image8_screw_024_d.png",
+    "label": "d"
+  },
+  "image8_screw_025.png": {
+    "filename": "image8_screw_025_e.png",
+    "label": "e"
+  },
+  "image8_screw_026.png": {
+    "filename": "image8_screw_026_e.png",
+    "label": "e"
+  },
+  "image8_screw_027.png": {
+    "filename": "image8_screw_027_e.png",
+    "label": "e"
+  },
+  "image8_screw_028.png": {
+    "filename": "image8_screw_028_e.png",
+    "label": "e"
+  },
+  "image8_screw_030.png": {
+    "filename": "image8_screw_030_e.png",
+    "label": "e"
+  },
+  "image8_screw_031.png": {
+    "filename": "image8_screw_031_c.png",
+    "label": "c"
+  },
+  "image8_screw_032.png": {
+    "filename": "image8_screw_032_e.png",
+    "label": "e"
+  },
+  "image8_screw_033.png": {
+    "filename": "image8_screw_033_e.png",
+    "label": "e"
+  },
+  "image8_screw_034.png": {
+    "filename": "image8_screw_034_e.png",
+    "label": "e"
+  },
+  "image8_screw_035.png": {
+    "filename": "image8_screw_035_c.png",
+    "label": "c"
+  },
+  "image8_screw_036.png": {
+    "filename": "image8_screw_036_d.png",
+    "label": "d"
+  },
+  "image8_screw_037.png": {
+    "filename": "image8_screw_037_e.png",
+    "label": "e"
+  },
+  "image8_screw_038.png": {
+    "filename": "image8_screw_038_d.png",
+    "label": "d"
+  },
+  "image8_screw_039.png": {
+    "filename": "image8_screw_039_e.png",
+    "label": "e"
+  },
+  "image8_screw_040.png": {
+    "filename": "image8_screw_040_e.png",
+    "label": "e"
+  },
+  "image8_screw_041.png": {
+    "filename": "image8_screw_041_c.png",
+    "label": "c"
+  },
+  "image8_screw_042.png": {
+    "filename": "image8_screw_042_e.png",
+    "label": "e"
+  },
+  "image8_screw_043.png": {
+    "filename": "image8_screw_043_d.png",
+    "label": "d"
+  },
+  "image8_screw_044.png": {
+    "filename": "image8_screw_044_a.png",
+    "label": "a"
+  },
+  "image8_screw_045.png": {
+    "filename": "image8_screw_045_d.png",
+    "label": "d"
+  },
+  "image8_screw_046.png": {
+    "filename": "image8_screw_046_d.png",
+    "label": "d"
+  },
+  "image8_screw_047.png": {
+    "filename": "image8_screw_047_c.png",
+    "label": "c"
+  },
+  "image8_screw_048.png": {
+    "filename": "image8_screw_048_a.png",
+    "label": "a"
+  },
+  "image9_screw_001.png": {
+    "filename": "image9_screw_001_b.png",
+    "label": "b"
+  },
+  "image9_screw_002.png": {
+    "filename": "image9_screw_002_a.png",
+    "label": "a"
+  },
+  "image9_screw_003.png": {
+    "filename": "image9_screw_003_a.png",
+    "label": "a"
+  },
+  "image9_screw_004.png": {
+    "filename": "image9_screw_004_a.png",
+    "label": "a"
+  },
+  "image9_screw_005.png": {
+    "filename": "image9_screw_005_a.png",
+    "label": "a"
+  },
+  "image9_screw_006.png": {
+    "filename": "image9_screw_006_a.png",
+    "label": "a"
+  },
+  "image9_screw_007.png": {
+    "filename": "image9_screw_007_a.png",
+    "label": "a"
+  },
+  "image9_screw_008.png": {
+    "filename": "image9_screw_008_e.png",
+    "label": "e"
+  },
+  "image9_screw_009.png": {
+    "filename": "image9_screw_009_c.png",
+    "label": "c"
+  },
+  "image9_screw_010.png": {
+    "filename": "image9_screw_010_c.png",
+    "label": "c"
+  },
+  "image9_screw_011.png": {
+    "filename": "image9_screw_011_a.png",
+    "label": "a"
+  },
+  "image9_screw_012.png": {
+    "filename": "image9_screw_012_a.png",
+    "label": "a"
+  },
+  "image9_screw_013.png": {
+    "filename": "image9_screw_013_a.png",
+    "label": "a"
+  },
+  "image9_screw_014.png": {
+    "filename": "image9_screw_014_e.png",
+    "label": "e"
+  },
+  "image9_screw_016.png": {
+    "filename": "image9_screw_016_a.png",
+    "label": "a"
+  },
+  "image9_screw_017.png": {
+    "filename": "image9_screw_017_d.png",
+    "label": "d"
+  },
+  "image9_screw_018.png": {
+    "filename": "image9_screw_018_d.png",
+    "label": "d"
+  },
+  "image9_screw_019.png": {
+    "filename": "image9_screw_019_e.png",
+    "label": "e"
+  },
+  "image9_screw_020.png": {
+    "filename": "image9_screw_020_e.png",
+    "label": "e"
+  },
+  "image9_screw_021.png": {
+    "filename": "image9_screw_021_e.png",
+    "label": "e"
+  },
+  "image9_screw_022.png": {
+    "filename": "image9_screw_022_e.png",
+    "label": "e"
+  },
+  "image9_screw_023.png": {
+    "filename": "image9_screw_023_e.png",
+    "label": "e"
+  },
+  "image9_screw_024.png": {
+    "filename": "image9_screw_024_e.png",
+    "label": "e"
+  },
+  "image9_screw_025.png": {
+    "filename": "image9_screw_025_e.png",
+    "label": "e"
+  },
+  "image9_screw_027.png": {
+    "filename": "image9_screw_027_d.png",
+    "label": "d"
+  },
+  "image9_screw_028.png": {
+    "filename": "image9_screw_028_c.png",
+    "label": "c"
+  },
+  "image9_screw_029.png": {
+    "filename": "image9_screw_029_d.png",
+    "label": "d"
+  },
+  "image9_screw_030.png": {
+    "filename": "image9_screw_030_e.png",
+    "label": "e"
+  },
+  "image9_screw_031.png": {
+    "filename": "image9_screw_031_d.png",
+    "label": "d"
+  },
+  "image9_screw_033.png": {
+    "filename": "image9_screw_033_d.png",
+    "label": "d"
+  },
+  "image10_screw_003.png": {
+    "filename": "image10_screw_003_a.png",
+    "label": "a"
+  },
+  "image10_screw_004.png": {
+    "filename": "image10_screw_004_b.png",
+    "label": "b"
+  },
+  "image10_screw_005.png": {
+    "filename": "image10_screw_005_a.png",
+    "label": "a"
+  },
+  "image10_screw_006.png": {
+    "filename": "image10_screw_006_a.png",
+    "label": "a"
+  },
+  "image10_screw_007.png": {
+    "filename": "image10_screw_007_a.png",
+    "label": "a"
+  },
+  "image10_screw_008.png": {
+    "filename": "image10_screw_008_c.png",
+    "label": "c"
+  },
+  "image10_screw_009.png": {
+    "filename": "image10_screw_009_a.png",
+    "label": "a"
+  },
+  "image10_screw_010.png": {
+    "filename": "image10_screw_010_a.png",
+    "label": "a"
+  },
+  "image10_screw_011.png": {
+    "filename": "image10_screw_011_a.png",
+    "label": "a"
+  },
+  "image10_screw_012.png": {
+    "filename": "image10_screw_012_a.png",
+    "label": "a"
+  },
+  "image10_screw_013.png": {
+    "filename": "image10_screw_013_c.png",
+    "label": "c"
+  },
+  "image10_screw_014.png": {
+    "filename": "image10_screw_014_a.png",
+    "label": "a"
+  },
+  "image10_screw_015.png": {
+    "filename": "image10_screw_015_a.png",
+    "label": "a"
+  },
+  "image10_screw_016.png": {
+    "filename": "image10_screw_016_a.png",
+    "label": "a"
+  },
+  "image10_screw_017.png": {
+    "filename": "image10_screw_017_a.png",
+    "label": "a"
+  },
+  "image10_screw_018.png": {
+    "filename": "image10_screw_018_e.png",
+    "label": "e"
+  },
+  "image10_screw_019.png": {
+    "filename": "image10_screw_019_c.png",
+    "label": "c"
+  },
+  "image10_screw_020.png": {
+    "filename": "image10_screw_020_a.png",
+    "label": "a"
+  },
+  "image10_screw_021.png": {
+    "filename": "image10_screw_021_d.png",
+    "label": "d"
+  },
+  "image10_screw_022.png": {
+    "filename": "image10_screw_022_e.png",
+    "label": "e"
+  },
+  "image10_screw_023.png": {
+    "filename": "image10_screw_023_e.png",
+    "label": "e"
+  },
+  "image10_screw_024.png": {
+    "filename": "image10_screw_024_d.png",
+    "label": "d"
+  },
+  "image10_screw_025.png": {
+    "filename": "image10_screw_025_d.png",
+    "label": "d"
+  },
+  "image10_screw_026.png": {
+    "filename": "image10_screw_026_a.png",
+    "label": "a"
+  },
+  "image10_screw_027.png": {
+    "filename": "image10_screw_027_a.png",
+    "label": "a"
+  },
+  "image10_screw_028.png": {
+    "filename": "image10_screw_028_a.png",
+    "label": "a"
+  },
+  "image10_screw_029.png": {
+    "filename": "image10_screw_029_e.png",
+    "label": "e"
+  },
+  "image10_screw_030.png": {
+    "filename": "image10_screw_030_e.png",
+    "label": "e"
+  },
+  "image10_screw_031.png": {
+    "filename": "image10_screw_031_e.png",
+    "label": "e"
+  },
+  "image10_screw_032.png": {
+    "filename": "image10_screw_032_e.png",
+    "label": "e"
+  },
+  "image10_screw_033.png": {
+    "filename": "image10_screw_033_c.png",
+    "label": "c"
+  },
+  "image10_screw_035.png": {
+    "filename": "image10_screw_035_e.png",
+    "label": "e"
+  },
+  "image10_screw_036.png": {
+    "filename": "image10_screw_036_e.png",
+    "label": "e"
+  },
+  "image10_screw_037.png": {
+    "filename": "image10_screw_037_e.png",
+    "label": "e"
+  },
+  "image10_screw_038.png": {
+    "filename": "image10_screw_038_e.png",
+    "label": "e"
+  },
+  "image10_screw_039.png": {
+    "filename": "image10_screw_039_e.png",
+    "label": "e"
+  },
+  "image10_screw_040.png": {
+    "filename": "image10_screw_040_e.png",
+    "label": "e"
+  },
+  "image10_screw_041.png": {
+    "filename": "image10_screw_041_e.png",
+    "label": "e"
+  },
+  "image10_screw_042.png": {
+    "filename": "image10_screw_042_d.png",
+    "label": "d"
+  },
+  "image10_screw_043.png": {
+    "filename": "image10_screw_043_e.png",
+    "label": "e"
+  },
+  "image10_screw_044.png": {
+    "filename": "image10_screw_044_d.png",
+    "label": "d"
+  },
+  "image10_screw_045.png": {
+    "filename": "image10_screw_045_e.png",
+    "label": "e"
+  },
+  "image10_screw_046.png": {
+    "filename": "image10_screw_046_d.png",
+    "label": "d"
+  },
+  "image_screw_001.png": {
+    "filename": "image_screw_001_a.png",
+    "label": "a"
+  },
+  "image_screw_002.png": {
+    "filename": "image_screw_002_b.png",
+    "label": "b"
+  },
+  "image_screw_003.png": {
+    "filename": "image_screw_003_a.png",
+    "label": "a"
+  },
+  "image_screw_004.png": {
+    "filename": "image_screw_004_e.png",
+    "label": "e"
+  },
+  "image_screw_008.png": {
+    "filename": "image_screw_008_a.png",
+    "label": "a"
+  },
+  "image_screw_009.png": {
+    "filename": "image_screw_009_d.png",
+    "label": "d"
+  },
+  "image_screw_014.png": {
+    "filename": "image_screw_014_e.png",
+    "label": "e"
+  },
+  "image_screw_015.png": {
+    "filename": "image_screw_015_c.png",
+    "label": "c"
+  },
+  "image_screw_022.png": {
+    "filename": "image_screw_022_d.png",
+    "label": "d"
+  }
+}
