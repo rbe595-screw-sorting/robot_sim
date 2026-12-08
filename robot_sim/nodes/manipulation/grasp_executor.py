@@ -25,7 +25,8 @@ from rclpy.action import ActionServer, GoalResponse, CancelResponse
 import numpy as np
 from scipy.spatial.transform import Rotation as R
 
-
+from std_msgs.msg import Int32MultiArray
+from screw_sorting_interfaces.srv import SaveTrack
 
 import asyncio
 
@@ -135,7 +136,27 @@ class GraspExecutor(Node):
         self.t_min_ns = 0
         self.resolved_id = None
         self.last_tool_yaw = None
-        
+
+        self.save_track_client = self.create_client(
+            SaveTrack, '/screw_classification/save_track',
+            callback_group=self.motion_client_group)
+        self.cluster_map = {}   # track_id -> cluster_id
+        self.create_subscription(Int32MultiArray, '/screw_clusters',
+                                self.clusters_callback, 10)
+
+
+    def clusters_callback(self, msg):
+        d = msg.data
+        self.cluster_map = {d[i]: d[i + 1] for i in range(0, len(d) - 1, 2)}
+
+    def save_to_persistent(self, track_id):
+        if not self.save_track_client.wait_for_service(timeout_sec=2.0):
+            self.get_logger().error("save_track service unavailable")
+            return False
+        req = SaveTrack.Request()
+        req.track_id = int(track_id)
+        resp = wait_for(self.save_track_client.call_async(req), timeout=5.0)
+        return resp is not None and resp.success
     def current_tool_yaw(self):
         """Yaw of the tool x axis in base frame, from the live EE TF (None if unavailable)."""
         try:
@@ -151,6 +172,7 @@ class GraspExecutor(Node):
         try:
             feedback = GraspScrew.Feedback()
             result = GraspScrew.Result()
+            result.cluster_id = -1
 
             screw_id = goal_handle.request.screw_id
             if screw_id == -1:
@@ -171,6 +193,11 @@ class GraspExecutor(Node):
                 return result
 
             x, y, yaw = seed 
+            if not self.save_to_persistent(screw_id):
+                self.get_logger().warning(f"Could not save screw_{screw_id} to persistent")
+            time.sleep(0.3)   # let the classifier re-cluster and publish
+            cluster_id = int(self.cluster_map.get(screw_id, -1))
+            self.get_logger().info(f"screw_{screw_id} -> cluster {cluster_id}")
             self.get_logger().info(f"grasp target seed: x={x:.3f} y={y:.3f} yaw={math.degrees(yaw):.1f} deg")   
             original_yaw = yaw        
             heights = [float(h) for h in self.p('stage_heights')]
@@ -234,8 +261,8 @@ class GraspExecutor(Node):
             if not self.move_tcp(xFinal, yFinal, lift_z, q):
                 raise RuntimeError("Failed to lift screw")
 
+            result.cluster_id = cluster_id
             result.success = True
-
             goal_handle.succeed()
 
             return result

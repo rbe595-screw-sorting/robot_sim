@@ -21,6 +21,7 @@ from pathlib import Path
 package_share = Path(
     get_package_share_directory('cv_node')
 )
+from screw_sorting_interfaces.msg import ScrewDetection, ScrewDetectionArray
 
 model_path = package_share / 'weights' / 'screwSegmentationModel.pt'
 def quat_to_rot(q):
@@ -41,8 +42,6 @@ class Detection(Node):
         self.declare_parameter('rate_hz', 5.0)
         self.declare_parameter('world_frame', 'base_link')
         self.declare_parameter('screw_frame_prefix', 'screw')
- 
-
  
         # YOLO
         self.declare_parameter('model_path', str(model_path))
@@ -66,10 +65,9 @@ class Detection(Node):
         self.declare_parameter('debug_metrics', True)        # print per-blob numbers on /debug/image_proc
         self.declare_parameter('marker_size', 0.01)
 
-        # self.declare_parameter('move_trans', 0.002)   # m between consecutive frames => "moving"
-        # self.declare_parameter('move_rot', 0.003)     # rad between consecutive frames => "moving"
         self.declare_parameter('move_trans', 1.1)   # m between consecutive frames => "moving"
         self.declare_parameter('move_rot', 1.1)     # rad between consecutive frames => "moving"
+        
         p = lambda n: self.get_parameter(n).value
         self.world_frame = p('world_frame')
         self.frame_prefix = p('screw_frame_prefix')
@@ -114,14 +112,14 @@ class Detection(Node):
         self.create_subscription(Image, p('depth_topic'), self.on_depth, qos_profile_sensor_data)
  
         self.screw_world_pts = self.create_publisher(PointStamped, '/screw_location', 10)
-        self.pose_pub = self.create_publisher(PoseArray, '/screw_poses', 10)
-        self.debug_cv = self.create_publisher(Image, '/debug/image_proc', 10)
-        self.debug_yolo = self.create_publisher(Image, '/debug/yolo', 10)
-        self.debug_mask = self.create_publisher(Image, '/debug/mask', 10)
+        self.debug = self.create_publisher(Image, '/debug/image_proc', 10)
         # raw, un-smoothed per-frame detections (used by the grasp executor)
         self.obs_pub = self.create_publisher(PoseArray, '/screw_observations', 10)
-        self.world_pt_debug = self.create_publisher(MarkerArray, '/debug/world_pts', 10)
- 
+        self.detection_pub = self.create_publisher(
+            ScrewDetectionArray,
+            '/screw_detections',
+            10
+        )
         self.create_timer(1.0 / max(p('rate_hz'), 0.1), self.process_image)
  
     # =====================================================================
@@ -194,9 +192,6 @@ class Detection(Node):
         # ---------------------------------------------------------
 
         if result.obb is None or len(result.obb) == 0:
-            self.debug_yolo.publish(
-                self.br.cv2_to_imgmsg(bgr, encoding='bgr8')
-            )
             return dets
 
         corners = result.obb.xyxyxyxy.cpu().numpy()
@@ -297,57 +292,6 @@ class Detection(Node):
                 'class_name': class_name,
             })
 
-            # -----------------------------------------------------
-            # Debug visualization
-            # -----------------------------------------------------
-
-            pts = np.round(points).astype(np.int32)
-
-            cv2.polylines(
-                annotated,
-                [pts],
-                isClosed=True,
-                color=(0, 255, 0),
-                thickness=1,
-                lineType=cv2.LINE_AA,
-            )
-
-            label = f"{class_name} {confidence:.2f}"
-
-            x, y = pts[0]
-
-            cv2.putText(
-                annotated,
-                label,
-                (int(x), max(int(y) - 8, 15)),
-                cv2.FONT_HERSHEY_PLAIN,
-                0.1,
-                (255, 255, 255),
-                1,
-                cv2.LINE_AA,
-            )
-
-            # Draw the estimated long axis
-            center = tuple(np.round(centroid).astype(int))
-
-            axis_end = tuple(
-                np.round(centroid + axis * 25).astype(int)
-            )
-
-            cv2.line(
-                annotated,
-                center,
-                axis_end,
-                (0, 0, 255),
-                1,
-                cv2.LINE_AA,
-            )
-
-        # Publish YOLO debug image
-        self.debug_yolo.publish(
-            self.br.cv2_to_imgmsg(annotated, encoding='bgr8')
-        )
-
         return dets
  
     # =====================================================================
@@ -426,17 +370,12 @@ class Detection(Node):
                 best['misses'] = 0
                 best['matched'] = True
                 ids.append(best['id'])
-                # if best['hits'] == self.min_hits:
-                #     self.get_logger().info(
-                #         f"screw #{best['id']} confirmed at "
-                #         f"({best['pos'][0]:.3f}, {best['pos'][1]:.3f}) -> TF '{self.frame_prefix}_{best['id']}'")
+
  
         for tr in self.tracks:
             if not tr['matched']:
                 tr['misses'] += 1
-        # for t in self.tracks:
-            # if t['misses'] > self.max_misses and t['hits'] >= self.min_hits:
-            #     self.get_logger().info(f"screw #{t['id']} lost (not seen for {t['misses']} frames)")
+
         self.tracks = [t for t in self.tracks if t['misses'] <= self.max_misses]
         return ids
  
@@ -498,9 +437,7 @@ class Detection(Node):
  
         if transforms:
             self.tf_broadcaster.sendTransform(transforms)
-        self.pose_pub.publish(poses)
-        self.world_pt_debug.publish(markers)
- 
+
     # =====================================================================
     # main loop
     # =====================================================================
@@ -535,8 +472,9 @@ class Detection(Node):
         candidates = self.detect(bgr)
         overlay = bgr.copy()
         observations = []
-        label_px = []   # pixel centroid per observation, to draw track IDs after tracking
- 
+        label_px = []
+        obb_observations = []
+
         for c in candidates:
             u, v = c['centroid']
             res = self.pixel_to_world(u, v, R, t)
@@ -557,26 +495,11 @@ class Detection(Node):
  
             observations.append((p_world, yaw))
             label_px.append((int(u), int(v)))
- 
-            # debug overlay
-            # Draw only the oriented bounding box
-            # if c.get('obb') is not None:
-            #     cv2.polylines(
-            #         overlay,
-            #         [np.round(c['obb']).astype(np.int32)],
-            #         isClosed=True,
-            #         color=(0, 255, 0),
-            #         thickness=1,
-            #         lineType=cv2.LINE_AA,
-            #     )
-            if c['contour'] is not None:
-                cv2.drawContours(
-                    overlay,
-                    [c['contour']],
-                    -1,
-                    (255, 255, 0),
-                    1,
-                )
+            obb_observations.append({
+                'corners': c['obb'],
+                'confidence': c['conf'],
+            })
+
 
             if c.get('obb') is not None:
                 cv2.polylines(
@@ -584,27 +507,22 @@ class Detection(Node):
                     [np.round(c['obb']).astype(np.int32)],
                     isClosed=True,
                     color=(0, 255, 0),
-                    thickness=2,
+                    thickness=1,
                 )
 
                 cv2.putText(
                     overlay,
                     f"{c.get('class_name', 'screw')} {c['conf']:.2f}",
-                    (int(u) + 8, int(v) + 35),
+                    (int(u) + 8, int(v) + 8),
                     cv2.FONT_HERSHEY_SIMPLEX,
-                    0.45,
+                    0.3,
                     (0, 255, 0),
                     1,
                 )
-            cv2.drawMarker(overlay, (int(u), int(v)), (0, 255, 0), cv2.MARKER_CROSS, 14, 2)
+            cv2.drawMarker(overlay, (int(u), int(v)), (255, 0, 0), cv2.MARKER_CROSS, 10, 2)
             cv2.line(overlay, (int(u), int(v)), (int(u2), int(v2)), (0, 0, 255), 2)
-            cv2.putText(overlay, f"{p_world[0]:.3f},{p_world[1]:.3f},{p_world[2]:.3f}",
-                        (int(u) + 8, int(v) - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 0), 1)
-            if self.debug_metrics and 'length' in c:
-                info = (f"{c.get('source', '?')} A={c['area']:.0f} L={c['length']:.0f} "
-                        f"W={c['width']:.0f} L/W={c['length'] / c['width']:.1f} S={c['solidity']:.2f}")
-                cv2.putText(overlay, info, (int(u) + 8, int(v) + 12),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 200, 255), 1)
+            cv2.putText(overlay, f"{p_world[0]:.2f},{p_world[1]:.2f},{p_world[2]:.2f}",
+                        (int(u) + 8, int(v) - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.3, (0, 255, 0), 1)
  
         obs_msg = PoseArray()
         obs_msg.header.frame_id = self.world_frame
@@ -617,19 +535,24 @@ class Detection(Node):
         self.obs_pub.publish(obs_msg)
  
         ids = self.update_tracks(observations)
+
+        # Publish OBBs associated with their tracked IDs
+        det_msg = ScrewDetectionArray()
+        det_msg.header = msg.header
+
+        for track_id, obb in zip(ids, obb_observations):
+            detection = ScrewDetection()
+            detection.track_id = int(track_id)
+            detection.confidence = float(obb['confidence'])
+            detection.corners = obb['corners'].astype(np.float32).flatten().tolist()
+
+            det_msg.detections.append(detection)
+
+        self.detection_pub.publish(det_msg)
+
         self.publish_tracks()
- 
-        # tag each detection with its track ID: green = confirmed (TF is published), orange = tentative
-        # by_id = {t['id']: t for t in self.tracks}
-        # for (u, v), tid in zip(label_px, ids):
-        #     tr = by_id.get(tid)
-        #     confirmed = tr is not None and tr['hits'] >= self.min_hits
-        #     color = (0, 255, 0) if confirmed else (0, 165, 255)
-        #     text = f"#{tid}" if confirmed else f"#{tid} ({tr['hits'] if tr else 0}/{self.min_hits})"
-        #     cv2.putText(overlay, text, (u + 8, v - 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4)
-        #     cv2.putText(overlay, text, (u + 8, v - 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2)
- 
-        self.debug_cv.publish(self.br.cv2_to_imgmsg(overlay, encoding='bgr8'))
+        
+        self.debug.publish(self.br.cv2_to_imgmsg(overlay, encoding='bgr8'))
  
  
 def main(args=None):

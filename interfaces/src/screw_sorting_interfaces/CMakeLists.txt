@@ -18,7 +18,10 @@ find_package(rosidl_default_generators REQUIRED)
 rosidl_generate_interfaces(${PROJECT_NAME}
 	# "srv/SendPose.srv"
   "msg/Screw.msg"
+  "msg/ScrewDetection.msg"
+  "msg/ScrewDetectionArray.msg"
   "action/Relocalize.action"
+  "srv/SaveTrack.srv"
   "srv/GetLocations.srv"
   "action/GraspScrew.action"
   DEPENDENCIES geometry_msgs trajectory_msgs# Add packages that above messages depend on, in this case geometry_msgs for Sphere.msg

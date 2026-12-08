@@ -3,6 +3,7 @@ int64 screw_id
 ---
 # Result
 bool success
+int32 cluster_id      # NEW (-1 = unclassified / noise)
 ---
 # Feedback
 string current_state

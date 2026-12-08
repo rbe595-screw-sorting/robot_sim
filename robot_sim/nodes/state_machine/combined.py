@@ -117,6 +117,7 @@ class Phase_2(Node):
         )
         self.grasp_in_progress = False
         self.grasp_goal_handle = None
+        self.last_cluster_id = -1
 
         self.state = "UNLOCALIZED"
         # self.state = "PHASE1_SCOOPRETURN"
@@ -369,7 +370,8 @@ class Phase_2(Node):
 
             # Reset attempts for the next screw
             self.grasp_attempts = 0
-
+            self.last_cluster_id = int(result.cluster_id)
+            self.get_logger().info(f'Grasped screw belongs to cluster {self.last_cluster_id}')
             self.state = "DEPOSIT"
 
         else:
@@ -857,7 +859,23 @@ class Phase_2(Node):
                     return
 
             # Bin Deposit
-            tf = self.feature_transforms['container_0_4'].transform
+            # tf = self.feature_transforms['container_0_4'].transform
+            container_key = (
+                f'container_0_{self.last_cluster_id}'
+                if self.last_cluster_id >= 0 and self.last_cluster_id < 5 else 'container_0_4'   # fallback/reject bin
+            )
+
+            if container_key not in self.feature_transforms:
+                self.get_logger().error(
+                    f"No transform for '{container_key}' "
+                    f"(cluster {self.last_cluster_id}). "
+                    f"Available: {[k for k in self.feature_transforms if k.startswith('container')]}"
+                )
+                self.state = "ERROR"
+                return
+
+            self.get_logger().info(f"Depositing into {container_key}")
+            tf = self.feature_transforms[container_key].transform
 
             p = tf.translation
 

@@ -27,12 +27,12 @@ static_transforms:
   bucket_approach:
     parent: bucket
     child: bucket_approach
-    translation: [-0.07, 0.155, 0.0]
+    translation: [-0.07, 0.165, 0.0]
     rotation: [0.0, 0.0, 0.0]
   bucket_end:
     parent: bucket
     child: bucket_end
-    translation: [-0.07, 0.23, 0.0]
+    translation: [-0.07, 0.21, 0.0]
     rotation: [0.0, 0.0, 0.0]
     
 
